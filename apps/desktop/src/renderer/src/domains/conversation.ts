@@ -24,7 +24,7 @@ import {
 import { PROTOCOL_SHA256, ErrorCode, type ItemRow, type PermissionSettings, type ThreadPageResult, type UserInput } from '@ollupi/protocol'
 import { create } from 'zustand'
 import { DRAFT_BROWSER } from '../../../shared/ipc'
-import { gateway, useConnection } from '../gateway/connection'
+import { cacheScope, gateway, useConnection } from '../gateway/connection'
 import type { Domain } from '../gateway/domain'
 import { run } from '../gateway/run'
 import { t } from '../i18n'
@@ -32,6 +32,7 @@ import { clearAttachments, attachmentFile, withMessageInput } from './attachment
 import { reopenDraft, workspaceDraft } from './drafts'
 import { chooseModel, focusItem, go, handOverPanel, modelSent, openThreadId, useNavigation } from './navigation'
 import { notify } from './notices'
+import { fromHistory, remember } from './history'
 import { rememberOutcome } from './threadOutcomes'
 import { useThreads } from './threads'
 import { desktop } from '../platform/desktop'
@@ -62,14 +63,19 @@ const reading = new Map<string, Promise<void>>()
 
 /** Notifications for a thread nobody opened are dropped: opening it reads
  * the current state. */
-function update(threadId: string, fn: (t: Timeline) => Timeline): void {
+function update(threadId: string, fn: (t: Timeline) => Timeline, persist = true): void {
   useTimelines.setState((s) => {
     const t = s.byThread[threadId]
-    return t ? { byThread: { ...s.byThread, [threadId]: fn(t) } } : s
+    if (!t) return s
+    const next = fn(t)
+    if (next === t) return s
+    if (persist) remember(threadId, next)
+    return { byThread: { ...s.byThread, [threadId]: next } }
   })
 }
 
-function store(threadId: string, t: Timeline): void {
+function store(threadId: string, t: Timeline, persist = true): void {
+  if (persist) remember(threadId, t)
   useTimelines.setState((s) => ({ byThread: { ...s.byThread, [threadId]: t } }))
 }
 
@@ -96,6 +102,7 @@ function setError(threadId: string, error: string | undefined): void {
 /** The thread is no longer in ollupi (deleted, or gone while this window
  * was away): it leaves the list, and the screen goes to a new conversation. */
 function gone(threadId: string): void {
+  remember(threadId, null)
   stale.delete(threadId)
   useTimelines.setState((s) => {
     if (!(threadId in s.byThread)) return s
@@ -130,19 +137,36 @@ async function resume(client: OllupiClient, threadId: string): Promise<{ page: T
 function readThread(threadId: string, again = false): Promise<void> {
   const running = reading.get(threadId)
   if (running) return running
-  if (!again && !stale.has(threadId) && useTimelines.getState().byThread[threadId]) return Promise.resolve()
-  const read = load(threadId).finally(() => reading.delete(threadId))
+  if (!again && !stale.has(threadId) && timelineFor(threadId)) return Promise.resolve()
+  const read = load(threadId).finally(() => {
+    if (reading.get(threadId) === read) reading.delete(threadId)
+  })
   reading.set(threadId, read)
   return read
 }
 
 async function load(threadId: string): Promise<void> {
-  const before = useTimelines.getState().byThread[threadId]
+  const scope = cacheScope()
+  let before = timelineFor(threadId)
   setLoading(threadId, true)
   setError(threadId, undefined)
   try {
+    if (!before && scope) {
+      const cached = await fromHistory<Timeline>(threadId)
+      if (scope !== cacheScope()) return
+      if (cached?.thread?.id === threadId && Array.isArray(cached.items) && Array.isArray(cached.turns)) {
+        before = cached
+        stale.add(threadId)
+        store(threadId, cached, false)
+      }
+    }
+    if (before && scope && useConnection.getState().gateway !== 'connected') return
     const { page, replay } = await resume(gateway(), threadId)
-    const t = replay(before ? refreshFromPage(before, page) : timelineFromPage(page))
+    if (scope !== cacheScope()) return
+    // A long absence may have left a gap larger than one page.
+    const pageIds = new Set(page.items.map((i) => i.id))
+    const overlaps = before?.items.some((old) => pageIds.has(old.id))
+    const t = replay(before && overlaps && page.hasMore ? refreshFromPage(before, page) : timelineFromPage(page))
     if (!t) {
       gone(threadId)
       return
@@ -157,6 +181,7 @@ async function load(threadId: string): Promise<void> {
   } catch (err) {
     // A thread gone since it was opened leaves; any other failure leaves
     // what was on screen and says what happened, so it can be asked again.
+    if (scope !== cacheScope()) return
     if (err instanceof RpcError && err.code === ErrorCode.notFound) {
       gone(threadId)
       return
@@ -171,19 +196,20 @@ async function load(threadId: string): Promise<void> {
     setError(threadId, errorMessage(err))
     if (before) notify(t().errors.failed(t().errors.thread.open, errorMessage(err)))
   } finally {
-    setLoading(threadId, false)
+    if (scope === cacheScope()) setLoading(threadId, false)
   }
 }
 
 export const conversationDomain: Domain = {
   bind: (client) => {
-    const apply = (e: TimelineEvent) => update(e.params.threadId, (t) => applyEvent(t, e))
+    const apply = (e: TimelineEvent) => update(e.params.threadId, (t) => applyEvent(t, e), e.method !== 'item/delta')
     const offs = [
       // A renamed or archived thread changes its row; a deleted one is gone.
       client.on('thread/changed', (params) =>
         params.thread
           ? apply({ method: 'thread/changed', params })
           : useTimelines.setState((s) => {
+              remember(params.threadId, null)
               const { [params.threadId]: _, ...rest } = s.byThread
               return { byThread: rest }
             }),
@@ -215,6 +241,10 @@ export const conversationDomain: Domain = {
     reading.clear()
     useTimelines.setState({ byThread: {}, loading: {}, errors: {} })
   },
+}
+
+export function timelineFor(threadId: string): Timeline | undefined {
+  return useTimelines.getState().byThread[threadId]
 }
 
 export function useTimeline(threadId: string | undefined): Timeline | undefined {
@@ -254,7 +284,7 @@ export async function openThreadAt(threadId: string, itemId: string, seq: number
   await openThread(threadId)
   await run((e) => e.thread.earlier, async () => {
     for (;;) {
-      const t = useTimelines.getState().byThread[threadId]
+      const t = timelineFor(threadId)
       const beforeSeq = t && oldestSeq(t)
       if (!t?.hasMore || beforeSeq === undefined || beforeSeq <= seq) return
       const page = await gateway().call('thread/read', { threadId, beforeSeq, limit: PAGE_SIZE }, READ_TIMEOUT_MS)
@@ -266,7 +296,7 @@ export async function openThreadAt(threadId: string, itemId: string, seq: number
 
 export function loadOlder(threadId: string): Promise<void | undefined> {
   return run((e) => e.thread.earlier, async () => {
-    const t = useTimelines.getState().byThread[threadId]
+    const t = timelineFor(threadId)
     const beforeSeq = t && oldestSeq(t)
     if (!t?.hasMore || beforeSeq === undefined) return
     const page = await gateway().call('thread/read', { threadId, beforeSeq, limit: PAGE_SIZE }, READ_TIMEOUT_MS)
@@ -377,7 +407,7 @@ export function sendMessage(threadId: string, { text, files }: Message, mode: Se
   return run((e) => e.thread.send, async () => {
     const model = useNavigation.getState().model
     await withMessageInput(text, files, async (input) => {
-      const t = useTimelines.getState().byThread[threadId]
+      const t = timelineFor(threadId)
       const running = t && activeTurn(t)
       if (running && mode === 'steer') {
         try {
@@ -415,7 +445,7 @@ async function startTurn(threadId: string, input: UserInput[], connection: strin
 
 export function interrupt(threadId: string): Promise<void | undefined> {
   return run((e) => e.thread.stop, async () => {
-    const t = useTimelines.getState().byThread[threadId]
+    const t = timelineFor(threadId)
     const running = t && activeTurn(t)
     if (running) await gateway().call('turn/interrupt', { threadId, turnId: running.id })
   })
@@ -427,7 +457,7 @@ export function interrupt(threadId: string): Promise<void | undefined> {
  * history; sending the box is a new message. */
 export function editMessage(threadId: string, message: ItemRow): Promise<void | undefined> {
   return run((e) => e.thread.edit, async () => {
-    const t = useTimelines.getState().byThread[threadId]
+    const t = timelineFor(threadId)
     const running = t && activeTurn(t)
     if (running) await gateway().call('turn/interrupt', { threadId, turnId: running.id })
     const files = await Promise.all((message.attachments ?? []).map((a) => attachmentFile(threadId, a)))

@@ -7,6 +7,9 @@ import { useProfile } from '../../domains/profile'
 import { NavPage } from '../common/NavPage'
 import { colorSchemes, type AppInfo, type ColorScheme } from '../../../../shared/ipc'
 import { setColorScheme, setTheme, themes, useAppearance, type Theme } from '../../domains/appearance'
+import { clearAttachments } from '../../domains/attachments'
+import { mediaBytes } from '../../domains/mediaCache'
+import { fileSize } from '../../i18n/format'
 import { clearHistory } from '../../domains/browser'
 import { noticeKinds, setNotification, useNotificationPrefs } from '../../domains/notifications'
 import { setRedaction, updateUserPermissions, useSettings } from '../../domains/settings'
@@ -223,6 +226,9 @@ function General() {
         <UpdateProgress />
       </div>
       <dl className="flex flex-col divide-y divide-line management-card">
+        {backend.status === 'ready' && backend.cacheScope && desktop.cache && (
+          <CacheRows key={backend.cacheScope} scope={backend.cacheScope} />
+        )}
         <Row
           label={t.browserHistory}
           value={visited === undefined ? '—' : t.pagesVisited(visited)}
@@ -272,6 +278,55 @@ function General() {
           }
         />
       </dl>
+    </>
+  )
+}
+
+type CacheKind = 'messages' | 'media' | 'all'
+
+function CacheRows({ scope }: { scope: string }) {
+  const locale = useLocale((s) => s.locale)
+  const t = useT().settings.general
+  const [sizes, setSizes] = useState<Record<CacheKind, number>>()
+  const [busy, setBusy] = useState<CacheKind>()
+  const [failed, setFailed] = useState(false)
+  const measure = useCallback(async () => {
+    const [messages, media] = await Promise.all([desktop.cache!.bytes(scope), mediaBytes(scope)])
+    setSizes({ messages, media, all: messages + media })
+  }, [scope])
+  useEffect(() => { void measure().catch(() => setFailed(true)) }, [measure])
+
+  async function clear(kind: CacheKind) {
+    if (!confirm(t.cache.confirm(t.cache[kind]))) return
+    setBusy(kind)
+    setFailed(false)
+    try {
+      if (kind !== 'messages') {
+        clearAttachments()
+        await mediaBytes(scope, true)
+      }
+      if (kind !== 'media') await desktop.cache!.clear(scope)
+      await measure()
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(undefined)
+    }
+  }
+
+  return (
+    <>
+      {(['messages', 'media', 'all'] as const).map((kind) => (
+        <Row key={kind} label={t.cache[kind]} value={sizes ? fileSize(locale, sizes[kind]) : '—'}
+          action={
+            <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} className="text-danger hover:text-danger"
+              disabled={!!busy || !sizes?.[kind]} loading={busy === kind} onClick={() => void clear(kind)}>
+              {t.clearHistory}
+            </Button>
+          }
+        />
+      ))}
+      {failed && <div role="alert" className="px-5 py-2 text-small text-danger">{t.cache.failed}</div>}
     </>
   )
 }

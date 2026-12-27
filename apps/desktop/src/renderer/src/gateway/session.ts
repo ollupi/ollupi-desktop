@@ -29,6 +29,7 @@ import { workspacesDomain } from '../domains/workspaces'
 import { t } from '../i18n'
 import { desktop } from '../platform/desktop'
 import { setClient, useConnection } from './connection'
+import { restoreIndex, trackIndex } from './historyIndex'
 import type { Domain } from './domain'
 
 type ReadyBackend = Extract<BackendState, { status: 'ready' }>
@@ -51,6 +52,7 @@ let current: { client: OllupiClient; unbind: () => void } | undefined
 /** Bumped on every backend change; a connect loop from an older epoch stops. */
 let epoch = 0
 let started = false
+let stopIndex: (() => void) | undefined
 /** This Mac and the tools it runs, as every connection declares them. */
 let device: { device: NonNullable<AppInfo['device']>; tools: [typeof browserProvider] } | undefined
 
@@ -80,8 +82,13 @@ function onBackend(state: BackendState): void {
   if (ready) held = { url: ready.url, token: ready.token }
   useConnection.setState({ backend: state, ...(clear ? { synced: false } : {}) })
   drop(clear)
-  if (ready) void connect(ready, mine, 'connecting')
+  if (ready) void startBackend(ready, mine)
   else useConnection.setState({ gateway: 'idle' })
+}
+
+async function startBackend(ready: ReadyBackend, mine: number): Promise<void> {
+  if (ready.cacheScope && !useConnection.getState().synced) await restoreIndex(() => mine === epoch)
+  if (mine === epoch) await connect(ready, mine, 'connecting')
 }
 
 // Dev builds check every message against the contract (gateway/contract.ts).
@@ -108,6 +115,7 @@ async function connect(backend: ReadyBackend, mine: number, status: 'connecting'
       // again; a second loop beside it would have the two connections
       // replace each other at the gateway, which keeps one per user.
       watchClose(client, backend, mine)
+      if (backend.cacheScope) stopIndex = trackIndex()
       useConnection.setState({ gateway: 'connected', lastError: undefined, synced: true })
       syncRest(client, mine)
       return
@@ -158,6 +166,8 @@ function syncRest(client: OllupiClient, mine: number): void {
  * this one stays; otherwise what it brought stays on screen until the next
  * sync replaces it. */
 function drop(clear: boolean): void {
+  stopIndex?.()
+  stopIndex = undefined
   const c = current
   if (!c) {
     if (clear) for (const d of domains) d.disconnect?.()

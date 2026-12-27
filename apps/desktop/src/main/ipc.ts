@@ -7,6 +7,7 @@ import { writeFile } from 'node:fs/promises'
 import { basename, isAbsolute, join } from 'node:path'
 import { errorMessage } from '@ollupi/client'
 import { apiTypes, appThemes, colorSchemes, IpcChannel, type ApiType, type AppTheme, type AppInfo, type BackendState, type BrowserBounds, type BrowserDownload, type BrowserFile, type BrowserOutcome, type BrowserPermission, type BrowserState, type ColorScheme, type ContextMenuItem, type PresenceAck, type PresenceContext, type ServerInput, type ThreadNotice, type UpdateState } from '../shared/ipc'
+import { ConversationCache } from './conversationCache'
 import type { Db } from './db'
 import { setAppIcon } from './appIcon'
 import { showBreakoutOverlay } from './window'
@@ -39,6 +40,12 @@ export function registerIpc(
   cloudflare: LocalCloudflareStore,
   db: Db,
 ): void {
+  const cache = new ConversationCache(join(app.getPath('userData'), 'ConversationCache', 'history.sqlite'), () => backend.state)
+  ipcMain.handle(IpcChannel.CacheBytes, (_, scope) => cache.bytes(scope))
+  ipcMain.handle(IpcChannel.CacheClear, (_, scope) => cache.clear(scope))
+  ipcMain.handle(IpcChannel.CacheRead, (_, scope, id) => cache.read(scope, id))
+  ipcMain.handle(IpcChannel.CacheWrite, (_, scope, id, value) => cache.write(scope, id, value))
+  app.once('will-quit', () => cache.close())
   const info: AppInfo = { version: app.getVersion(), platform: process.platform, userHome: app.getPath('home'), device }
   ipcMain.handle(IpcChannel.Info, () => info)
   ipcMain.handle(IpcChannel.BackendState, () => backend.state)

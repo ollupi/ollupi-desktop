@@ -5,6 +5,7 @@
 // refusal there, which a WebSocket only reports as 1006, is asked about
 // with plain HTTP and becomes the failed state.
 
+import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import type { BackendFailure, BackendState, RemoteRefusal } from '../../shared/ipc'
 import type { ServerTarget } from './servers'
@@ -53,7 +54,8 @@ export class Backend extends EventEmitter<{ state: [BackendState] }> {
     this.target = target
     // A server's token names its profile, as whoever runs it gave it, or
     // the one the person switched to.
-    this.set({ status: 'ready', url: target.url, token: target.token, profile: target.token.slice(target.token.indexOf('.') + 1) })
+    const cacheScope = createHash('sha256').update(JSON.stringify([target.url, target.token])).digest('hex')
+    this.set({ status: 'ready', cacheScope, url: target.url, token: target.token, profile: target.token.slice(target.token.indexOf('.') + 1) })
   }
 
   /** After a connection to the server failed: a refusal there is no reason

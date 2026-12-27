@@ -16,7 +16,7 @@ describe('Backend', () => {
   it('hands out the server in use, with the profile its token names', async () => {
     const { b } = backend(async () => server)
     await b.start()
-    expect(b.state).toEqual({ status: 'ready', url: 'wss://ollupi.example.com/', token: 'secret.home', profile: 'home' })
+    expect(b.state).toEqual({ status: 'ready', cacheScope: expect.stringMatching(/^[a-f0-9]{64}$/), url: 'wss://ollupi.example.com/', token: 'secret.home', profile: 'home' })
   })
 
   it('says when no server is in use', async () => {

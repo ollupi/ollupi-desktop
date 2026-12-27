@@ -73,6 +73,15 @@ const fresh = (seqs: Map<string, number>, page: { data: ThreadRow[]; seq: number
  * and only a read of the range that held it can notice. */
 const readPages = new Map<string, number>()
 
+// Reconcile every cached sidebar page on the next connection, including
+// older conversations loaded with “show more” before the window closed.
+export function restoreThreads(list: ThreadRow[], more: Record<string, boolean>): void {
+  const counts = new Map<string, number>()
+  for (const row of list) counts.set(row.workspaceId, (counts.get(row.workspaceId) ?? 0) + 1)
+  for (const [id, count] of counts) readPages.set(id, Math.ceil(count / PAGE_SIZE))
+  useThreads.setState({ list, more })
+}
+
 /** Reads a group's first page, or the page after the threads already read. */
 async function readGroup(workspaceId: string, from: 'start' | 'more'): Promise<void> {
   const read = useThreads.getState().list.filter((t) => groupKey(t) === workspaceId)

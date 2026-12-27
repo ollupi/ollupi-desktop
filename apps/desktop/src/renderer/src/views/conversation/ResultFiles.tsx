@@ -5,12 +5,14 @@
 // which may be another machine than the window's, so they open nowhere
 // else.
 
+import { useConnection } from '../../gateway/connection'
 import { FileText } from 'lucide-react'
 import { useContext, useEffect, useState } from 'react'
 import { workspacePath } from '../../domains/filePaths'
 import { isImagePath, isVideoPath, readMedia } from '../../domains/files'
 import { showFile } from '../../domains/navigation'
 import { useT } from '../../i18n'
+import { CachedVideo } from '../common/CachedVideo'
 import { ThreadWorkspace } from '../common/FileLink'
 
 /** Cards beyond this fold into a count; the steps list every file. */
@@ -32,7 +34,9 @@ export function ResultFiles({ paths }: { paths: string[] }) {
         const media = workspace && inside && (isImagePath(inside) || isVideoPath(inside))
         return (
           <div key={path} className="flex flex-col gap-2">
-            {media && workspace && inside && (
+            {media && workspace && inside && (isVideoPath(inside) ? (
+              <CachedVideo workspaceId={workspace.id} environmentId={workspace.environmentId} path={inside} name={name} />
+            ) : (
               <InlineResultMedia
                 workspaceId={workspace.id}
                 environmentId={workspace.environmentId}
@@ -40,7 +44,7 @@ export function ResultFiles({ paths }: { paths: string[] }) {
                 name={name}
                 onOpen={() => showFile(workspace.id, inside, workspace.environmentId)}
               />
-            )}
+            ))}
             <div className="flex w-full max-w-110 items-center gap-3 rounded-2xl bg-surface py-2.5 pr-2.5 pl-2.5">
               <button
                 type="button"
@@ -79,6 +83,7 @@ function InlineResultMedia({
   name: string
   onOpen: () => void
 }) {
+  const connected = useConnection((s) => s.gateway === 'connected')
   const [media, setMedia] = useState<{ kind: 'image' | 'video'; url: string }>()
   useEffect(() => {
     let live = true
@@ -92,11 +97,8 @@ function InlineResultMedia({
       live = false
       if (shown) URL.revokeObjectURL(shown)
     }
-  }, [workspaceId, environmentId, path])
+  }, [workspaceId, environmentId, path, connected])
   if (!media) return null
-  if (media.kind === 'video') {
-    return <video src={media.url} controls playsInline preload="metadata" className="max-h-110 max-w-full self-start rounded-xl bg-surface" aria-label={name} />
-  }
   return (
     <button
       type="button"

@@ -1,7 +1,7 @@
 {
   "name": "@ollupi/desktop",
   "productName": "Ollupi",
-  "version": "0.8.123",
+  "version": "0.8.124",
   "description": "The desktop app for ollupi",
   "author": "0xfakeSpike",
   "license": "MIT",
@@ -40,6 +40,7 @@
     "electron": "^45.0.0",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "fake-indexeddb": "6.2.4",
     "json-schema-to-typescript": "^16.0.0",
     "lucide-react": "^1.61.0",
     "mermaid": "^12.2.0",

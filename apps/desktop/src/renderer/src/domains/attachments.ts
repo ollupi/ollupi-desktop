@@ -10,6 +10,7 @@
 import type { Attachment, UploadResult, UserInput } from '@ollupi/protocol'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
+import { cachedMedia } from './mediaCache'
 import { useConnection } from '../gateway/connection'
 import { gatewayFetch, gatewayPath } from '../gateway/http'
 
@@ -108,6 +109,7 @@ export function clearAttachments(): void {
 /** An attachment's content, read from the gateway the first time it is
  * asked for. */
 export function useAttachment(threadId: string, attachment: Attachment): AttachmentContent | undefined {
+  const connected = useConnection((s) => s.gateway === 'connected')
   const content = useRead((s) => s[attachment.id])
   const { id } = attachment
   useEffect(() => {
@@ -117,7 +119,7 @@ export function useAttachment(threadId: string, attachment: Attachment): Attachm
     readers.set(id, count + 1)
     if (useRead.getState()[id] === undefined) {
       useRead.setState({ [id]: null })
-      void readAttachment(threadId, id).then(
+      void readAttachment(threadId, attachment).then(
         (blob) => {
           if (mine !== generation) return
           useRead.setState({ [id]: { blob, url: URL.createObjectURL(blob) } })
@@ -137,7 +139,7 @@ export function useAttachment(threadId: string, attachment: Attachment): Attachm
       else readers.set(id, left)
       trim()
     }
-  }, [threadId, id])
+  }, [threadId, id, connected])
   return content ?? undefined
 }
 
@@ -158,11 +160,15 @@ export function useAttachmentText(threadId: string, attachment: Attachment): str
 
 /** A sent attachment as a file again, to go with a message once more. */
 export async function attachmentFile(threadId: string, attachment: Attachment): Promise<File> {
-  const blob = useRead.getState()[attachment.id]?.blob ?? (await readAttachment(threadId, attachment.id))
+  const blob = useRead.getState()[attachment.id]?.blob ?? (await readAttachment(threadId, attachment))
   return new File([blob], attachment.name, { type: attachment.mimeType })
 }
 
 /** Reads an attachment from the gateway over HTTP. */
-async function readAttachment(threadId: string, attachmentId: string): Promise<Blob> {
-  return (await gatewayFetch(gatewayPath('attachment', { thread: threadId, attachment: attachmentId }))).blob()
+export async function readAttachment(threadId: string, attachment: Attachment): Promise<Blob> {
+  const path = gatewayPath('attachment', { thread: threadId, attachment: attachment.id })
+  if (attachment.kind === 'image' || attachment.mimeType.startsWith('video/')) {
+    return cachedMedia(path, { immutable: true, size: attachment.size })
+  }
+  return (await gatewayFetch(path)).blob()
 }

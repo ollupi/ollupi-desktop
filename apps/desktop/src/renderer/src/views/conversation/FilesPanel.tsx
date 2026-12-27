@@ -233,7 +233,7 @@ function Preview({
     let live = true
     setFile(undefined)
     let read: FilePreview | undefined
-    void readPreview(workspaceId, path, environmentId).then((f) => {
+    void readPreview(workspaceId, path, environmentId, version > 0).then((f) => {
       if (!live) return releasePreview(f)
       read = f
       setFile(f ?? null)

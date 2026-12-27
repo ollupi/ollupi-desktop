@@ -9,6 +9,7 @@
 // marked, for .markdown to shade. A workspace file's links and images
 // are relative to its folder, and its images are read from the workspace.
 
+import { useConnection } from '../../gateway/connection'
 import { threadLink } from '@ollupi/core'
 import { Block, Dialog, IconButton } from '@ollupi/ui'
 import { Check, Copy } from 'lucide-react'
@@ -25,6 +26,7 @@ import { run } from '../../gateway/run'
 import { useT } from '../../i18n'
 import { remarkCjkAutolink } from './cjkAutolink'
 import { ReplyPath, ThreadWorkspace } from './FileLink'
+import { CachedVideo } from './CachedVideo'
 import { MermaidBlock } from './Mermaid'
 import { useNearViewport } from './useNearViewport'
 
@@ -222,12 +224,13 @@ function Image({ src, alt, node: _node, className: _className, ...props }: Compo
   const folder = file?.folder ?? ''
   const version = file?.version ?? 0
   const path = workspaceId && typeof src === 'string' ? linkedPath(src, folder, rootPath) : undefined
+  const connected = useConnection((s) => s.gateway === 'connected')
   const [read, setRead] = useState<{ path: string; media: { kind: 'image' | 'video'; url: string } | undefined }>()
   useEffect(() => {
-    if (!workspaceId || !path) return
+    if (!workspaceId || !path || isVideoPath(path)) return
     let live = true
     let shown: string | undefined
-    void readMedia(workspaceId, path, environmentId).then((media) => {
+    void readMedia(workspaceId, path, environmentId, version > 0).then((media) => {
       if (!live) return media && URL.revokeObjectURL(media.url)
       shown = media?.url
       setRead({ path, media })
@@ -236,18 +239,18 @@ function Image({ src, alt, node: _node, className: _className, ...props }: Compo
       live = false
       if (shown) URL.revokeObjectURL(shown)
     }
-  }, [workspaceId, environmentId, version, path])
+  }, [workspaceId, environmentId, version, path, connected])
   if (!path) {
     if (typeof src === 'string' && isVideoPath(src)) {
       return <video src={src} controls playsInline preload="metadata" className="max-h-110 max-w-full rounded-xl bg-surface" aria-label={alt} />
     }
     return <img {...props} src={src} alt={alt ?? ''} loading="lazy" decoding="async" className="max-h-110 max-w-full rounded-xl object-contain" />
   }
+  if (workspaceId && isVideoPath(path)) {
+    return <CachedVideo key={path} name={alt || path} path={path} workspaceId={workspaceId} environmentId={environmentId} refresh={version > 0} />
+  }
   if (read?.path !== path) return null
   if (!read.media) return <span className="text-fg-subtle">{alt || path}</span>
-  if (read.media.kind === 'video') {
-    return <video src={read.media.url} controls playsInline preload="metadata" className="max-h-110 max-w-full rounded-xl bg-surface" aria-label={alt || path} />
-  }
   return (
     <>
       <button

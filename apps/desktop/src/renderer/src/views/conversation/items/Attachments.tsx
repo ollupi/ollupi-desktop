@@ -10,6 +10,7 @@ import { useAttachment, useAttachmentText } from '../../../domains/attachments'
 import { useOpenThreadId } from '../../../domains/navigation'
 import { useLocale, useT } from '../../../i18n'
 import { fileSize } from '../../../i18n/format'
+import { CachedVideo } from '../../common/CachedVideo'
 import { CodeBlock } from '../../common/Markdown'
 
 /** A message's attachments, in the thread on screen. */
@@ -19,7 +20,11 @@ export function Attachments({ attachments, className }: { attachments: readonly 
   return (
     <ul className={cn('flex max-w-4/5 flex-wrap justify-end gap-2', className)}>
       {attachments.map((a) => (
-        <li key={a.id}>{a.kind === 'image' ? <ImageAttachment threadId={threadId} attachment={a} /> : <FileAttachment threadId={threadId} attachment={a} />}</li>
+        <li key={a.id}>
+          {a.kind === 'image' ? <ImageAttachment threadId={threadId} attachment={a} /> :
+            a.mimeType.startsWith('video/') ? <CachedVideo threadId={threadId} attachment={a} name={a.name} /> :
+              <FileAttachment threadId={threadId} attachment={a} />}
+        </li>
       ))}
     </ul>
   )

@@ -5,6 +5,12 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { IpcChannel, type BackendState, type BrowserDownload, type BrowserPermission, type BrowserState, type DesktopApi, type PresenceBatch, type UpdateState } from '../shared/ipc'
 
 const api: DesktopApi = {
+  cache: {
+    bytes: (scope) => ipcRenderer.invoke(IpcChannel.CacheBytes, scope),
+    clear: (scope) => ipcRenderer.invoke(IpcChannel.CacheClear, scope),
+    read: (scope, id) => ipcRenderer.invoke(IpcChannel.CacheRead, scope, id),
+    write: (scope, id, value) => ipcRenderer.invoke(IpcChannel.CacheWrite, scope, id, value),
+  },
   info: () => ipcRenderer.invoke(IpcChannel.Info),
   backend: {
     state: () => ipcRenderer.invoke(IpcChannel.BackendState),

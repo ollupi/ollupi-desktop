@@ -8,7 +8,7 @@ import type { AgentRole, PresenceInput } from '@ollupi/protocol'
 export type BackendState =
   | { status: 'starting' }
   /** profile is the one the token names, which the window acts as. */
-  | { status: 'ready'; url: string; token: string; profile: string }
+  | { status: 'ready'; url: string; token: string; profile: string; cacheScope?: string }
   /** No server is registered, or none is in use. */
   | { status: 'unset' }
   | { status: 'failed'; failure: BackendFailure }
@@ -323,6 +323,12 @@ export interface MacSandboxSettings {
 }
 
 export interface DesktopApi {
+  cache?: {
+    bytes(scope: string): Promise<number>
+    clear(scope: string): Promise<void>
+    read(scope: string, id: string): Promise<string | undefined>
+    write(scope: string, id: string, value: string | null): Promise<void>
+  }
   info(): Promise<AppInfo>
   backend: {
     state(): Promise<BackendState>
@@ -506,6 +512,10 @@ export interface ContextMenuItem {
 }
 
 export const IpcChannel = {
+  CacheBytes: 'cache:bytes',
+  CacheClear: 'cache:clear',
+  CacheRead: 'cache:read',
+  CacheWrite: 'cache:write',
   Info: 'app:info',
   BackendState: 'backend:state',
   BackendRestart: 'backend:restart',

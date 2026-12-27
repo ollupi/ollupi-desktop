@@ -43,3 +43,8 @@ export function gateway(): OllupiClient {
   if (!client || client.isClosed) throw new Error(t().errors.notConnected)
   return client
 }
+
+export function cacheScope(): string | undefined {
+  const backend = useConnection.getState().backend
+  return backend.status === 'ready' ? backend.cacheScope : undefined
+}
