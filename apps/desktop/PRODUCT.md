@@ -55,10 +55,10 @@ Ollupi 是一个**一直在干活的个人助手**：跑在你自己的 Mac 上�
     - The lupi in its name is Italian for wolves — awake at night, loyal to its own, keeping its ground. Ollupi works the same way: it keeps going when you walk away, it remembers you, and it asks before it touches anything of yours.
   - 中文文案里不直接说"狼"做形容（"狼性"在中文职场是贬义的过劳文化），含义段之外讲的是"守着、醒着、记得你"。
 - **定义句**：Ollupi 是一直在干活的个人助手。/ Ollupi is a personal assistant that keeps working.
-- **标语**：交给它，你走开。/ Hand it over. Walk away.
+- **标语**：你忙你的，我在这儿。/ Go about your day. I’m here.
 - 现在的视觉方向是**暮色**（默认主题），另有**石与苔**和**蓝图**可选；它们整体替换了上一版"格墨"（夜蓝墨色、像素小狼、Bricolage Grotesque）。颜色、字体、组件和文案规则见 [packages/ui/DESIGN.md](../../packages/ui/DESIGN.md)。
 - 用户选定的设计理念（2026-11-12）：动物园导览图式的"一眼看清自己在哪、事情在哪"，大块可辨的区域代替密密麻麻的列表；但配色和细节要成熟、克制、高级，面向成年上班族，不能有儿童感。
-- 标识（2026-11-13 定）：一只坐在月亮前的小狼（画法参考黑背胡狼：大耳朵、背鞍），App 图标和圆形标识是燕麦底（2026-11-13 从夜紫改来：夜紫在 Dock 里太暗、不显眼）。用户要的是完整的、可亲的小狼，不是冷峻的狼头。细节见 DESIGN.md 0.4。
+- Desktop 的应用图标采用暮色底，黑色小伙伴歪头探出窗沿，两只前爪搭在边缘。画面左眼为琥珀金，右眼为天蓝色，各主题保持一致。图标资源和导出方式见 [品牌资源说明](../../assets/brand/README.md)。
 
 ## Evidence on Hand
 

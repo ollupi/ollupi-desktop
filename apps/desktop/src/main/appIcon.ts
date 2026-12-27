@@ -1,7 +1,5 @@
-// The Dock's icon follows the interface's theme while the app runs: stone and
-// moss shows the oat icon, dusk the wolf in a dusk sky. The PNGs are the
-// brand's (assets/brand/png), packaged under Resources/brand. Finder and
-// Launchpad show the bundle's icon, which a running app cannot change.
+// All themes share the gold and sky-blue eyes. Both theme filenames are
+// exported from the same SVG. Finder uses the packaged Ollupi.icns.
 
 import { app } from 'electron'
 import { join } from 'node:path'
