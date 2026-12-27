@@ -1,4 +1,4 @@
-import { activeTurn, awaitedReports, callOf, waitingFor, type Timeline } from '@ollupi/core'
+import { activeTurn, awaitedReports, callOf, waitingFor, type Timeline, type TurnPart } from '@ollupi/core'
 import type { ItemRow, ThreadStatus } from '@ollupi/protocol'
 import type { Messages } from '../../i18n'
 import type { BallSymbol } from '../common/wolf/ball'
@@ -79,4 +79,14 @@ export function turnStatus(timeline: Timeline, status: ThreadStatus | undefined,
     return { symbol: toolActivity(pending, m).symbol, label }
   }
   return { symbol: 'think', label: m.items.thinking }
+}
+
+// The active process sits after the last user message, before a streamed
+// answer. Use an empty row until the first visible step arrives.
+export function withLiveProcess(parts: TurnPart[]): { parts: TurnPart[]; live: TurnPart } {
+  const index = parts.length - (parts.at(-1)?.kind === 'answer' ? 1 : 0)
+  const previous = parts[index - 1]
+  if (previous?.kind === 'process') return { parts, live: previous }
+  const live: TurnPart = { kind: 'process', items: [] }
+  return { parts: [...parts.slice(0, index), live, ...parts.slice(index)], live }
 }

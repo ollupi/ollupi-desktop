@@ -2,7 +2,9 @@
 // Handles DPR scaling, smooth 60fps animation loop, reduced-motion, cursor
 // gaze tracking, and playful click-to-pet happy tail wagging.
 
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { wolfJump, type WolfPoint } from './jump'
 import { playYaw, type BallSymbol } from './ball'
 import { evaluateWolfPose, renderWolf, WolfAnimator, type WolfState } from './wolfEngine'
 import { WolfStatusPill, type WolfStatusTone } from './WolfStatusPill'
@@ -38,7 +40,7 @@ export function WolfCanvas({
   const gazeRef = useRef({ x: 0, y: 0 })
   const yawRef = useRef<number | undefined>(yawDeg)
   const trackRef = useRef<boolean>(trackCursor)
-  const currentYawRef = useRef<number>(Math.PI / 2)
+  const currentYawRef = useRef(pose === 'play' ? playYaw : yawDeg === undefined ? Math.PI / 2 : yawDeg * Math.PI / 180)
   const [petting, setPetting] = useState(false)
 
   const activePose: WolfState = interactive && petting && pose !== 'play' ? 'happy' : pose
@@ -64,7 +66,7 @@ export function WolfCanvas({
     return () => window.removeEventListener('pointermove', onMove)
   }, [trackCursor])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
@@ -119,7 +121,7 @@ export function WolfCanvas({
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(frame)
     }
-    redraw()
+    frame(last)
     motion.addEventListener('change', redraw)
     return () => {
       cancelAnimationFrame(raf)
@@ -147,6 +149,91 @@ export function WolfCanvas({
   )
 }
 
+type Takeoff = WolfPoint & { playing: boolean }
+const Journey = createContext<RefObject<Takeoff | null> | null>(null)
+
+/** Each conversation keeps its own last perch, including during a quick interruption. */
+export function WolfJourney({ children }: { children: ReactNode }) {
+  const last = useRef<Takeoff | null>(null)
+  return <Journey value={last}>{children}</Journey>
+}
+
+export function TravelingWolf(props: ComponentProps<typeof WolfCanvas>) {
+  const last = useContext(Journey)
+  const anchor = useRef<HTMLSpanElement>(null)
+  const flyer = useRef<HTMLSpanElement>(null)
+  const origin = useRef<Takeoff | null | undefined>(undefined)
+  const playing = props.pose === 'play'
+  const [phase, setPhase] = useState<'wake' | 'trot' | 'happy' | null>(null)
+  const size = props.size ?? 72
+
+  useLayoutEffect(() => {
+    const target = anchor.current
+    if (!target || !last) return
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    const column = target.closest('[data-region]')
+    const scroll = column?.querySelector('.scroll-centered')
+    const visible = (y: number) => {
+      if (!scroll) return true
+      const bounds = scroll.getBoundingClientRect()
+      return y + size / 2 >= bounds.top && y + size / 2 <= bounds.bottom
+    }
+    // On the first message the draft screen has just been replaced.
+    const home = column?.querySelector('[data-wolf-perch]')?.getBoundingClientRect()
+    if (origin.current === undefined) {
+      origin.current = last.current ?? (playing && home ? { x: home.x, y: home.y, playing: false } : null)
+    }
+    const from = origin.current
+    let raf = 0
+    const land = () => {
+      cancelAnimationFrame(raf)
+      setPhase(null)
+    }
+    if (playing) playedComposerIntro = true
+    if (from && from.playing !== playing && !motion.matches && (!from.playing || visible(from.y))) {
+      const start = performance.now()
+      setPhase('wake')
+      const tick = (now: number) => {
+        const el = flyer.current
+        if (!el) return
+        // The timeline can move while a reply streams or a panel opens.
+        const to = target.getBoundingClientRect()
+        const p = wolfJump(from, to, Math.max(0, now - start))
+        if (p.done || (playing && !visible(to.y))) return land()
+        el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0) scale(${p.scaleX}, ${p.scaleY})`
+        setPhase(p.phase)
+        raf = requestAnimationFrame(tick)
+      }
+      raf = requestAnimationFrame(tick)
+      motion.addEventListener('change', land)
+    } else {
+      setPhase(null)
+    }
+    return () => {
+      cancelAnimationFrame(raf)
+      motion.removeEventListener('change', land)
+      const { x, y } = (flyer.current ?? target).getBoundingClientRect()
+      last.current = { x, y, playing }
+    }
+  }, [last, playing, size])
+
+  return (
+    <span ref={anchor} className="block shrink-0" style={{ width: size, height: size }}>
+      {phase ? createPortal(
+        <span
+          ref={flyer}
+          aria-hidden
+          className="pointer-events-none fixed top-0 left-0 z-20 origin-bottom will-change-transform"
+          style={{ transform: `translate3d(${origin.current?.x}px, ${origin.current?.y}px, 0)` }}
+        >
+          <WolfCanvas pose={phase} size={size} yawDeg={playing ? 160 : 20} interactive={false} trackCursor={false} />
+        </span>,
+        document.body,
+      ) : <WolfCanvas {...props} />}
+    </span>
+  )
+}
+
 let playedComposerIntro = false
 
 function easeOutCubic(t: number): number {
@@ -159,7 +246,6 @@ function easeOutCubic(t: number): number {
  *  circle around its anchor, gently trotting toward the cursor. */
 export function RoamingWolf({
   pose,
-  symbol,
   size = 72,
   radius = 26,
   interactive = true,
@@ -169,7 +255,6 @@ export function RoamingWolf({
   className,
 }: {
   pose: WolfState
-  symbol?: BallSymbol
   size?: number
   radius?: number
   interactive?: boolean
@@ -199,7 +284,7 @@ export function RoamingWolf({
 
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     if (busy) {
-      // Keep the ball on the perch and the status still while the pointer moves.
+      // Keep the waiting prompt still while the pointer moves.
       playedComposerIntro = true
       runner.style.transform = ''
       Object.assign(stateRef.current, { x: 0, y: 0, tx: 0, ty: 0, chasing: false })
@@ -348,12 +433,11 @@ export function RoamingWolf({
             <WolfStatusPill label={statusLabel} tone={statusTone} onClick={onStatusClick} />
           </div>
         )}
-        <WolfCanvas
+        <TravelingWolf
           pose={busy ? pose : intro ? intro.pose : chase.active ? 'trot' : pose}
-          symbol={symbol}
           yawDeg={intro ? intro.yawDeg : chase.active ? (chase.dir === 1 ? 18 : 162) : undefined}
           size={size}
-          trackCursor={pose !== 'play'}
+          trackCursor
           interactive={interactive && statusTone !== 'waiting'}
         />
       </div>

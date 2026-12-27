@@ -1,8 +1,6 @@
 // The row most calls share: icon, title and state, opening into the
 // call's details, with the request it waits on below it.
 
-import { ActivityBall } from '../../common/wolf/ActivityBall'
-import { toolActivity } from '../activity'
 import { formatValue, parseArguments, waitsForAnswer, waitsForApproval } from '@ollupi/core'
 import type { ApprovalRequestParams, ItemRow } from '@ollupi/protocol'
 import { Badge, cn, ProcessRow } from '@ollupi/ui'
@@ -74,7 +72,7 @@ function CallMeta({ item, failure }: { item: ItemRow; failure: string | undefine
       mark = approvalAsked || waitsForApproval(item) ? null : client ? (
         <Badge tone="accent">{m.conversation.tool.askingDevice(client.deviceName)}</Badge>
       ) : (
-        <ActivityBall {...toolActivity(item, m.conversation)} />
+        <span>{m.conversation.activity.preparing}</span>
       )
       break
     case 'inProgress':
@@ -83,7 +81,7 @@ function CallMeta({ item, failure }: { item: ItemRow; failure: string | undefine
       ) : client ? (
         <Badge tone="accent">{m.conversation.tool.onDevice(client.deviceName)}</Badge>
       ) : (
-        <ActivityBall {...toolActivity(item, m.conversation)} />
+        <span>{m.conversation.todos.inProgress}</span>
       )
       break
     case 'completed':

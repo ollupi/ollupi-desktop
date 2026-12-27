@@ -28,6 +28,7 @@ import { TimelineView } from './TimelineView'
 import { useWaitingOutOfView } from './useWaitingOutOfView'
 import { PanelButtons } from './PanelButtons'
 import { WorkspacePanel } from './WorkspacePanels'
+import { WolfJourney } from '../common/wolf/WolfCanvas'
 import { ToastHost } from '../common/Toasts'
 
 export function ConversationScreen({ threadId }: { threadId: string }) {
@@ -75,6 +76,7 @@ export function ConversationScreen({ threadId }: { threadId: string }) {
   const activity = status?.waiting ? undefined : status
 
   return (
+    <WolfJourney>
     <div className="@container/screen relative flex h-full">
       {/* The screen's column: a region (@ollupi/ui region.ts) whose menus,
           tooltips and notices stay out of the panels beside it. */}
@@ -243,6 +245,7 @@ export function ConversationScreen({ threadId }: { threadId: string }) {
         {shown === 'context' && <ContextPanel timeline={timeline} />}
       </PanelLeaving.Provider>
     </div>
+    </WolfJourney>
   )
 }
 

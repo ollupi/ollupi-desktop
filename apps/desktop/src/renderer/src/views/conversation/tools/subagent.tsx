@@ -5,7 +5,6 @@
 // requests are answered here, since this thread reports their wait as its own
 // status.
 
-import { ActivityBall } from '../../common/wolf/ActivityBall'
 import { type SubagentRole, reportOf, turnActive, type ToolCall } from '@ollupi/core'
 import type { ItemRow } from '@ollupi/protocol'
 import { Button } from '@ollupi/ui'
@@ -54,7 +53,7 @@ function SubagentCall({ item, call }: { item: ItemRow; call: Subagent }) {
           {look.note && <span className="shrink-0 text-small text-fg-subtle">{m.conversation.tool[look.note]}</span>}
           {working && (
             <span className="flex shrink-0 items-center gap-1 text-small text-fg-subtle">
-              <ActivityBall symbol="agent" /> {m.conversation.tool.subagentWorking}
+              {m.conversation.tool.subagentWorking}
             </span>
           )}
         </>

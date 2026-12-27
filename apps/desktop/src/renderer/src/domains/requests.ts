@@ -4,7 +4,7 @@
 // reconnect the gateway sends every pending one again.
 
 import { waitsForAnswer, waitsForApproval } from '@ollupi/core'
-import type { ApprovalRequestParams, Decision, UserInputAnswer, UserInputRequestParams } from '@ollupi/protocol'
+import type { ApprovalRequestParams, Decision, ItemRow, UserInputAnswer, UserInputRequestParams } from '@ollupi/protocol'
 import { create } from 'zustand'
 import type { Domain } from '../gateway/domain'
 
@@ -95,4 +95,14 @@ export function usePendingRequest(itemId: string): PendingRequest | undefined {
 export function useThreadRequests(threadId: string | undefined): PendingRequest[] {
   const byItem = useRequests((s) => s.byItem)
   return threadId ? Object.values(byItem).filter((r) => r.params.threadId === threadId) : []
+}
+
+/** A child's prompt belongs at the call that launched it, even while the
+ * rest of the parent's process is folded. */
+export function useWaitingItems(items: ItemRow[]): ItemRow[] {
+  const requests = useRequests(s => s.byItem)
+  return items.filter(item =>
+    waitsForApproval(item) || waitsForAnswer(item) || requests[item.id] ||
+    (item.childThreadId && Object.values(requests).some(r => r.params.threadId === item.childThreadId)),
+  )
 }

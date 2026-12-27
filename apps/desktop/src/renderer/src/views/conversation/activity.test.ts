@@ -2,7 +2,7 @@ import type { Timeline } from '@ollupi/core'
 import type { ItemRow } from '@ollupi/protocol'
 import { expect, it } from 'vitest'
 import { en, zh } from '../../i18n/messages/conversation'
-import { toolActivity, turnStatus } from './activity'
+import { toolActivity, turnStatus, withLiveProcess } from './activity'
 
 const at = '2026-01-01T00:00:00Z'
 const item = (fields: Partial<ItemRow>): ItemRow => ({
@@ -60,4 +60,18 @@ it('distinguishes preparation, background work and its report', () => {
   expect(turnStatus(t, 'active', en)).toEqual({ symbol: 'agent', label: en.screen.awaiting(0, 1) })
   t.items.push(item({ type: 'agentReport', status: 'completed', launchItemId: 'i' }))
   expect(turnStatus(t, 'active', en)).toEqual({ symbol: 'think', label: en.items.thinking })
+})
+
+it('gives the wolf one place before the first tool, during a reply and after steering', () => {
+  const message = { kind: 'message', item: item({ type: 'userMessage' }) } as const
+  const answer = { kind: 'answer', item: item({ type: 'agentMessage' }) } as const
+  const process = { kind: 'process' as const, items: [command('git')] }
+  expect(withLiveProcess([message]).parts).toEqual([message, { kind: 'process', items: [] }])
+  expect(withLiveProcess([message, answer]).parts).toEqual([message, { kind: 'process', items: [] }, answer])
+  const streaming = withLiveProcess([message, process, answer])
+  expect(streaming.live).toBe(process)
+  expect(streaming.parts).toHaveLength(3)
+  const steered = withLiveProcess([message, process, message])
+  expect(steered.live).toBe(steered.parts.at(-1))
+  expect(steered.live).not.toBe(process)
 })

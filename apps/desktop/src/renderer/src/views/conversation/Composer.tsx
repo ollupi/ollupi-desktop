@@ -122,17 +122,15 @@ export function Composer({ draft, placeholder, running, answering, wolfStatus, o
 
   return (
     <div data-composer className="relative mx-auto w-full max-w-thread shrink-0 px-6 pb-5">
-      <div className="pointer-events-none absolute -top-[52px] right-10 z-10">
-        <RoamingWolf
-          pose={waiting || answering ? 'alert' : wolfStatus ? 'play' : running ? 'trot' : 'sit'}
-          symbol={wolfStatus?.symbol}
-          size={72}
-          radius={26}
-          statusLabel={wolfStatus?.label}
-          statusTone={waiting ? 'waiting' : 'normal'}
-          onStatusClick={waiting ? onWolfStatusClick : undefined}
-          interactive
-        />
+      <div data-wolf-perch className="pointer-events-none absolute -top-[52px] right-10 z-10 size-[72px]">
+        {!wolfStatus?.symbol && (
+          <RoamingWolf
+            pose={waiting || answering ? 'alert' : 'sit'}
+            statusLabel={wolfStatus?.label}
+            statusTone={waiting ? 'waiting' : 'normal'}
+            onStatusClick={waiting ? onWolfStatusClick : undefined}
+          />
+        )}
       </div>
       <div
         onDragOver={onDragOver}

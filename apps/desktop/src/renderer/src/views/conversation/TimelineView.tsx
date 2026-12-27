@@ -3,7 +3,7 @@
 // person's words, the process (Process) and the answer.
 
 import type { WorkspaceRow } from '@ollupi/protocol'
-import { groupByTurn, latestPlan, layoutTurn, queuedTurns, summarizeProcess, turnActive, turnMessages, turnStartedAt, type Timeline, type TurnGroup, type TurnPart } from '@ollupi/core'
+import { activeTurn, groupByTurn, latestPlan, layoutTurn, queuedTurns, summarizeProcess, turnActive, turnMessages, turnStartedAt, type Timeline, type TurnGroup, type TurnPart } from '@ollupi/core'
 import type { ItemRow, TurnRow } from '@ollupi/protocol'
 import { Button, Callout, EmptyState } from '@ollupi/ui'
 import { CalendarClock, Clock, RotateCcw, Square } from 'lucide-react'
@@ -18,8 +18,7 @@ import { CopyButton } from '../common/CodeBlock'
 import { Attachments } from './items/Attachments'
 import { ItemView } from './items/ItemView'
 import { ThreadWorkspace } from '../common/FileLink'
-import { PlanSteps } from './PlanSteps'
-import type { Activity } from './activity'
+import { withLiveProcess, type Activity } from './activity'
 import { Process } from './Process'
 import { ResultFiles } from './ResultFiles'
 import { Wolf } from '../common/wolf/Wolf'
@@ -32,7 +31,12 @@ export function TimelineView({ timeline, workspace, activity }: { activity?: Act
   // A turn behind the one under way shows as its waiting messages.
   const groups = useMemo(() => {
     const waiting = new Set(queuedTurns(timeline).map((t) => t.id))
-    return groupByTurn(timeline).filter((g) => !waiting.has(g.turn.id))
+    const groups = groupByTurn(timeline).filter((g) => !waiting.has(g.turn.id))
+    // turn/changed can arrive before the first item. Mount the same row now
+    // so that the incoming message doesn't interrupt a jump already in flight.
+    const running = activeTurn(timeline)
+    if (running && !groups.some(g => g.turn.id === running.id)) groups.push({ turn: running, items: [] })
+    return groups
   }, [timeline])
   // Only the latest message can be taken back to edit; a queued one is later.
   const latest = queued.length ? undefined : timeline.items.findLast((i) => i.type === 'userMessage')?.id
@@ -118,44 +122,35 @@ function TurnSection({ group, startedAt, jobName, latest, last, activity }: { ac
   // Once it is over, the result comes first: the answer and the files it
   // made, then the one line that folds how it got there. A turn that was
   // steered keeps its order, as its steps belong between its messages.
-  const shown = useMemo(() => (ended && answered ? resultFirst(parts) : parts), [parts, ended, answered])
+  const { parts: shown, live } = activity
+    ? withLiveProcess(parts)
+    : { parts: ended && answered ? resultFirst(parts) : parts, live: undefined }
   const changed = useMemo(() => (ended ? summarizeProcess(items).changedPaths : []), [items, ended])
   const currentPlan = useMemo(() => latestPlan(items), [items])
-  const planCard = currentPlan && (
-    <div
-      data-item-id={currentPlan.item.id}
-      className="flex animate-message flex-col gap-2 rounded-xl border border-line bg-canvas px-4 py-3 motion-reduce:animate-fade"
-    >
-      <PlanSteps plan={currentPlan.plan} />
-    </div>
-  )
-  let planPlaced = false
+  let processIndex = 0
   return (
     <section className="group/turn flex flex-col gap-3">
       {jobName && <ScheduledBy name={jobName} />}
       {shown.map((p) => {
         if (p.kind === 'process') {
-          const inlinePlan = !planPlaced ? planCard : null
-          planPlaced = true
           return (
-            <div key={p.items[0]!.id} className="flex flex-col gap-2.5">
-              {inlinePlan}
-              <Process items={p.items} activity={p === shown.at(-1) ? activity : undefined} endedAt={turn.completedAt ?? undefined} />
-            </div>
+            <Process
+              key={`process-${processIndex++}`}
+              items={p.items}
+              activity={p === live ? activity : undefined}
+              planId={currentPlan?.item.id}
+              endedAt={turn.completedAt ?? undefined}
+            />
           )
         }
-        const inlinePlan = !planPlaced && p.kind === 'answer' ? planCard : null
-        if (inlinePlan) planPlaced = true
         return (
           // Takes no box, so the section's gap stays; a search finds the item by it.
           <div key={p.item.id} data-item-id={p.item.id} className="contents">
-            {inlinePlan}
             <ItemView item={p.item} editable={p.item.id === latest} />
             {p.kind === 'answer' && <ResultFiles paths={changed} />}
           </div>
         )
       })}
-      {!planPlaced && planCard}
       <TurnOutcome turn={turn} startedAt={startedAt} messages={turnMessages(group, turn.id)} retry={last} copy={answer ? <CopyButton text={answer} label={m.conversation.timeline.copyAnswer} /> : null} />
     </section>
   )

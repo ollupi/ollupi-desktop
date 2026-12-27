@@ -1,70 +1,98 @@
-// A turn's process (core's layoutTurn): the steps the agent took between
-// the person's words and its answer. While the turn runs they are shown as
-// they happen. Once it has ended they fold into one line that says what was
-// done (packages/ui/DESIGN.md §3.1, the process summary), unless there
-// is no answer to read in their place; opening it, or a search landing in
-// it, keeps it open.
-
-import { callOf, groupReads, summarizeProcess, waitsForAnswer, waitsForApproval, type ProcessSummary } from '@ollupi/core'
+// Only the current activity is visible until the person opens the process.
+// Questions and approvals stay outside the disclosure.
+import { callOf, groupReads, summarizeProcess, type ProcessSummary } from '@ollupi/core'
 import type { ItemRow } from '@ollupi/protocol'
-import { ProcessRow } from '@ollupi/ui'
-import { useLayoutEffect, useMemo, useState } from 'react'
+import { ProcessRow, useTooltip } from '@ollupi/ui'
+import { useId, useLayoutEffect, useMemo, useState } from 'react'
+import { useWaitingItems } from '../../domains/requests'
 import { useNavigation } from '../../domains/navigation'
 import { useT, type Messages } from '../../i18n'
 import { duration } from '../../i18n/format'
-import { ActivityBall } from '../common/wolf/ActivityBall'
+import { TravelingWolf } from '../common/wolf/WolfCanvas'
 import type { Activity } from './activity'
 import { ItemView } from './items/ItemView'
 import { AgentMessage } from './items/Messages'
 import { ReadsRow } from './tools/ReadsRow'
 import { viewOf } from './tools'
 
-export function Process({ items, activity, endedAt }: { items: ItemRow[]; activity?: Activity; endedAt: string | undefined }) {
+export function Process({ items, activity, planId, endedAt }: {
+  items: ItemRow[]
+  activity?: Activity
+  planId?: string
+  endedAt: string | undefined
+}) {
   const m = useT()
-  const [chosen, setChosen] = useState<boolean>()
-  const visible = useMemo(
-    () =>
-      items.filter(
-        (i) =>
-          !(
-            i.type === 'toolCall' &&
-            i.server === 'plan' &&
-            i.tool === 'update_plan' &&
-            i.status === 'completed' &&
-            !waitsForApproval(i) &&
-            !waitsForAnswer(i)
-          ),
-      ),
-    [items],
+  const [chosen, setChosen] = useState(false)
+  const waiting = useWaitingItems(items)
+  const details = items.filter(item =>
+    !waiting.includes(item) &&
+    !(item.type === 'toolCall' && item.server === 'plan' && item.tool === 'update_plan' &&
+      item.status === 'completed' && item.id !== planId),
   )
-  const focused = useNavigation((s) => !!s.focus && visible.some((i) => i.id === s.focus!.itemId))
-  // A search led here: the item must be on screen for it to be shown, and
-  // stays so once the focus is spent.
+  const focused = useNavigation((s) => !!s.focus && details.some(i => i.id === s.focus!.itemId))
   useLayoutEffect(() => {
     if (focused) setChosen(true)
   }, [focused])
-  if (visible.length === 0) return null
-  const steps = <Steps items={visible} />
-  // What waits on the person is never folded away.
-  if (visible.some((i) => waitsForApproval(i) || waitsForAnswer(i))) return steps
-  const failed = failures(m, visible)
-  const s = summarizeProcess(visible)
-  const summary = summaryLine(m, s, endedAt)
+
+  const open = focused || chosen
+  const steps = details.length ? <Steps items={details} /> : null
+  if (activity && !waiting.length) {
+    return (
+      <LiveProcess activity={activity} open={open} onToggle={() => setChosen(!open)}>
+        {steps}
+      </LiveProcess>
+    )
+  }
+  if (!steps) return waiting.length ? <Steps items={waiting} /> : null
+  const failed = failures(m, details)
   return (
-    <ProcessRow
-      icon={activity && <ActivityBall symbol={activity.symbol} />}
-      // Failures read as part of what was done (DESIGN.md 3.1), not apart at the row's end.
-      title={
-        <>
-          {activity ? <span className="shimmer">{activity.label}</span> : summary}
-          {failed > 0 && <span className="text-danger">{m.conversation.process.separator}{m.conversation.process.failed(failed)}</span>}
-        </>
-      }
-      open={focused || (chosen ?? false)}
-      onOpenChange={setChosen}
-    >
-      {steps}
-    </ProcessRow>
+    <>
+      <ProcessRow
+        title={
+          <>
+            {summaryLine(m, summarizeProcess(details), endedAt)}
+            {failed > 0 && <span className="text-danger">{m.conversation.process.separator}{m.conversation.process.failed(failed)}</span>}
+          </>
+        }
+        open={open}
+        onOpenChange={setChosen}
+      >
+        {steps}
+      </ProcessRow>
+      {waiting.length > 0 && <Steps items={waiting} />}
+    </>
+  )
+}
+
+function LiveProcess({ activity, open, onToggle, children }: {
+  activity: Activity
+  open: boolean
+  onToggle: () => void
+  children: React.ReactNode
+}) {
+  const m = useT()
+  const id = useId()
+  const tip = useTooltip({ label: activity.label, hint: children ? m.common.details : undefined })
+  return (
+    <div>
+      <button
+        type="button"
+        aria-label={activity.label}
+        aria-expanded={children ? open : undefined}
+        aria-controls={children && open ? id : undefined}
+        aria-disabled={!children}
+        onClick={children ? onToggle : undefined}
+        className="flex h-14 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-focus"
+        {...tip.trigger}
+      >
+        <span aria-hidden>
+          <TravelingWolf pose="play" symbol={activity.symbol} size={72} trackCursor={false} />
+        </span>
+      </button>
+      {tip.tooltip}
+      <span role="status" className="sr-only">{activity.label}</span>
+      {open && children && <div id={id} className="mt-2 ml-1.5 border-l border-line pl-3.5">{children}</div>}
+    </div>
   )
 }
 
