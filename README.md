@@ -29,6 +29,11 @@ New local identities include **60 offline starter skills** distributed across th
 
 ## Local vs remote execution
 
+Choose how to reach your server from Mac and iPhone.
+
+- At home without a public domain, [deploy Ollupi on your LAN](https://ollupi.app/operate/access) · [局域网部署指南](https://ollupi.app/zh/operate/access)
+- At home and away, [secure your domain with Cloudflare Tunnel and Access](https://ollupi.app/operate/cloudflare-tunnel) · [Cloudflare Tunnel 安全配置](https://ollupi.app/zh/operate/cloudflare-tunnel)
+
 - Closing the window keeps the app running in the background while your Mac stays awake. Quitting (**⌘Q**) or switching to a remote server stops the Desktop-managed local engine.
 - For always-on runs with your laptop closed, connect to a [remote server](docs/remote-mac-mini.md) with its own sandbox runner.
 - Local engine data defaults to `~/.ollupi`. Sessions and attachments live on the server; working files live in the execution environment; browser data and server profiles stay on the client.

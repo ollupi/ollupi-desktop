@@ -1,5 +1,7 @@
 # 把 ollupi 放在家里的 Mac mini 上
 
+只在家里用，无需公网域名。完成第 1 节后，按[局域网部署指南](https://ollupi.app/zh/operate/access)配置 Mac 和 iPhone。出门也要用，可以按下文用命令行配置 Cloudflare Tunnel，或按[控制台步骤](https://ollupi.app/zh/operate/cloudflare-tunnel)操作。两种隧道配置方式选一种即可。
+
 ollupi 服务器（`ollupi serve`）常驻在家里的 Mac mini 上，通过 Cloudflare Tunnel 暴露一个公网 `https` 地址，在外面用 MacBook 上的 Ollupi 连过去。MacBook 上还可以同时注册别的服务器（另一台机器、局域网里的一台、本机自己起的），在设置 → 服务器里切换。
 
 ```

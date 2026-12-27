@@ -149,7 +149,18 @@ function ServerDialog({ server, onSaved, onClose }: { server?: ServerSettings; o
   return (
     <Dialog
       title={server ? t.editTitle : t.addTitle}
-      description={t.description}
+      description={
+        <>
+          {t.description}{' '}
+          <a className="text-ink underline underline-offset-2" href={t.guideBase + 'access'} target="_blank" rel="noreferrer">
+            {t.lanGuide}
+          </a>
+          {' · '}
+          <a className="text-ink underline underline-offset-2" href={t.guideBase + 'cloudflare-tunnel'} target="_blank" rel="noreferrer">
+            {t.tunnelGuide}
+          </a>
+        </>
+      }
       closeLabel={m.common.close}
       onClose={onClose}
       footer={
