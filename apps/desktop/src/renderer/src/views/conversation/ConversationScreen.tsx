@@ -1,4 +1,4 @@
-import { activeTurn, awaitedReports, lastConnection, waitingFor, type Timeline } from '@ollupi/core'
+import { activeTurn, lastConnection } from '@ollupi/core'
 import { Badge, Button, cn, Details, IconButton, ListSkeleton, Loader, useTooltip } from '@ollupi/ui'
 import { ArchiveRestore, ArrowDown, ArrowLeft, Box, RotateCw, Timer, TriangleAlert } from 'lucide-react'
 import { useUserPolicy } from '../../domains/settings'
@@ -16,6 +16,7 @@ import { TitleInput } from '../common/TitleInput'
 import { useStickToBottom } from '../common/useStickToBottom'
 import { ApprovalPicker } from './ApprovalPicker'
 import { BrowserPanel } from './BrowserPanel'
+import { turnStatus } from './activity'
 import { Composer } from './Composer'
 import { ContextPanel } from './ContextPanel'
 import { ModelPicker } from './ModelPicker'
@@ -70,7 +71,8 @@ export function ConversationScreen({ threadId }: { threadId: string }) {
   const spent = useSpent(threadId, summary?.createdAt)
   const waiting = useWaitingOutOfView(ref, threadId)
   useEscapeStops(threadId, !!running && waiting.count === 0 && !waiting.mounted)
-  const wolf = useWolfStatus(timeline, waiting.mounted, waiting.reveal)
+  const status = timeline && turnStatus(timeline, summary?.status, m.conversation)
+  const activity = status?.waiting ? undefined : status
 
   return (
     <div className="@container/screen relative flex h-full">
@@ -156,7 +158,7 @@ export function ConversationScreen({ threadId }: { threadId: string }) {
                     <Loader label={m.conversation.screen.loading} />
                   </div>
                 )}
-                <TimelineView timeline={timeline} workspace={workspace} />
+                <TimelineView activity={activity} timeline={timeline} workspace={workspace} />
               </>
             ) : (
               <ThreadReading threadId={threadId} error={reading.error} />
@@ -209,10 +211,8 @@ export function ConversationScreen({ threadId }: { threadId: string }) {
             placeholder={running ? m.conversation.screen.addToTurn : m.conversation.screen.reply}
             running={!!running}
             answering={waiting.mounted && !waiting.hidden}
-            wolfPose={wolf?.pose}
-            wolfStatus={wolf?.label}
-            wolfTone={wolf?.tone}
-            onWolfStatusClick={wolf?.onClick}
+            wolfStatus={status}
+            onWolfStatusClick={waiting.mounted ? waiting.reveal : undefined}
             disabled={!timeline}
             onSubmit={(message, mode) => sendMessage(threadId, message, mode)}
             onStop={() => void interrupt(threadId)}
@@ -264,45 +264,6 @@ function useEscapeStops(threadId: string, enabled: boolean): void {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [threadId, enabled])
-}
-
-/** Derives the live 3D wolf pose and status capsule directly from the
- *  conversation timeline — replacing the standalone StatusLine row. */
-function useWolfStatus(
-  timeline: Timeline | undefined,
-  waitingMounted: boolean,
-  onRevealWaiting: () => void,
-): { pose: 'sit' | 'think' | 'trot' | 'alert'; label?: string; tone?: 'normal' | 'waiting'; onClick?: () => void } | undefined {
-  const status = useThreadRow(timeline?.thread.id ?? '')?.status
-  const m = useT()
-  if (!timeline) return undefined
-  const turn = activeTurn(timeline)
-  if (!turn) return { pose: 'sit' }
-  const waiting = waitingFor(timeline, status)
-  if (waiting) {
-    return {
-      pose: 'alert',
-      label: waiting === 'approval' ? m.conversation.screen.waitingApproval : m.conversation.screen.waitingAnswer,
-      tone: 'waiting',
-      onClick: waitingMounted ? onRevealWaiting : undefined,
-    }
-  }
-  const awaited = awaitedReports(timeline)
-  if (awaited) {
-    return {
-      pose: 'think',
-      label: m.conversation.screen.awaiting(awaited.subagents, awaited.tasks),
-      tone: 'normal',
-    }
-  }
-  const own = timeline.items.filter((it) => it.turnId === turn.id)
-  const latest = own[own.length - 1]
-  const thinking = !latest || latest.type === 'userMessage' || latest.type === 'reasoning'
-  return {
-    pose: thinking ? 'think' : 'trot',
-    label: thinking ? m.conversation.items.thinking : m.conversation.screen.working,
-    tone: 'normal',
-  }
 }
 
 /** What stands where the timeline will be while its page is on the way, or

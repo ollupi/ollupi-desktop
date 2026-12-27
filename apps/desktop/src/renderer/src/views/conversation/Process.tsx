@@ -12,12 +12,14 @@ import { useLayoutEffect, useMemo, useState } from 'react'
 import { useNavigation } from '../../domains/navigation'
 import { useT, type Messages } from '../../i18n'
 import { duration } from '../../i18n/format'
+import { ActivityBall } from '../common/wolf/ActivityBall'
+import type { Activity } from './activity'
 import { ItemView } from './items/ItemView'
 import { AgentMessage } from './items/Messages'
 import { ReadsRow } from './tools/ReadsRow'
 import { viewOf } from './tools'
 
-export function Process({ items, ended, endedAt }: { items: ItemRow[]; ended: boolean; answered?: boolean; endedAt: string | undefined }) {
+export function Process({ items, activity, endedAt }: { items: ItemRow[]; activity?: Activity; endedAt: string | undefined }) {
   const m = useT()
   const [chosen, setChosen] = useState<boolean>()
   const visible = useMemo(
@@ -50,10 +52,11 @@ export function Process({ items, ended, endedAt }: { items: ItemRow[]; ended: bo
   const summary = summaryLine(m, s, endedAt)
   return (
     <ProcessRow
+      icon={activity && <ActivityBall symbol={activity.symbol} />}
       // Failures read as part of what was done (DESIGN.md 3.1), not apart at the row's end.
       title={
         <>
-          <span className={ended ? undefined : 'shimmer'}>{ended ? summary : s.commands || s.reads || s.searches || s.filesChanged || s.tools || s.subagents || s.handoffs || s.followups ? summary : m.conversation.items.thinking}</span>
+          {activity ? <span className="shimmer">{activity.label}</span> : summary}
           {failed > 0 && <span className="text-danger">{m.conversation.process.separator}{m.conversation.process.failed(failed)}</span>}
         </>
       }

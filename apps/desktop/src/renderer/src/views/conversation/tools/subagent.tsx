@@ -5,9 +5,10 @@
 // requests are answered here, since this thread reports their wait as its own
 // status.
 
+import { ActivityBall } from '../../common/wolf/ActivityBall'
 import { type SubagentRole, reportOf, turnActive, type ToolCall } from '@ollupi/core'
 import type { ItemRow } from '@ollupi/protocol'
-import { Button, Spinner } from '@ollupi/ui'
+import { Button } from '@ollupi/ui'
 import { ArrowUpRight, Bot, ListChecks, Search, type LucideIcon } from 'lucide-react'
 import { openThread } from '../../../domains/conversation'
 import { useThreadRequests } from '../../../domains/requests'
@@ -53,7 +54,7 @@ function SubagentCall({ item, call }: { item: ItemRow; call: Subagent }) {
           {look.note && <span className="shrink-0 text-small text-fg-subtle">{m.conversation.tool[look.note]}</span>}
           {working && (
             <span className="flex shrink-0 items-center gap-1 text-small text-fg-subtle">
-              <Spinner size={14} /> {m.conversation.tool.subagentWorking}
+              <ActivityBall symbol="agent" /> {m.conversation.tool.subagentWorking}
             </span>
           )}
         </>

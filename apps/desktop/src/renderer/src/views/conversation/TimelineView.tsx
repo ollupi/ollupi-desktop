@@ -19,13 +19,14 @@ import { Attachments } from './items/Attachments'
 import { ItemView } from './items/ItemView'
 import { ThreadWorkspace } from '../common/FileLink'
 import { PlanSteps } from './PlanSteps'
+import type { Activity } from './activity'
 import { Process } from './Process'
 import { ResultFiles } from './ResultFiles'
 import { Wolf } from '../common/wolf/Wolf'
 import { MessageTime } from './items/MessageTime'
 import { CurrentTimeline } from './CurrentTimeline'
 
-export function TimelineView({ timeline, workspace }: { timeline: Timeline; workspace?: WorkspaceRow }) {
+export function TimelineView({ timeline, workspace, activity }: { activity?: Activity; timeline: Timeline; workspace?: WorkspaceRow }) {
   const threadId = timeline.thread.id
   const queued = queuedTurns(timeline)
   // A turn behind the one under way shows as its waiting messages.
@@ -50,7 +51,7 @@ export function TimelineView({ timeline, workspace }: { timeline: Timeline; work
           </EmptyState>
         )}
         {groups.map((g, i) => (
-          <TurnSection key={g.turn.id} group={g} startedAt={turnStartedAt(timeline, g.turn)} jobName={jobNames(g.turn)} latest={latest} last={i === groups.length - 1 && queued.length === 0 && !timeline.thread.archivedAt && !timeline.thread.parentThreadId} />
+          <TurnSection activity={g.turn.status === 'inProgress' ? activity : undefined} key={g.turn.id} group={g} startedAt={turnStartedAt(timeline, g.turn)} jobName={jobNames(g.turn)} latest={latest} last={i === groups.length - 1 && queued.length === 0 && !timeline.thread.archivedAt && !timeline.thread.parentThreadId} />
         ))}
         {queued.map((t) => (
           <QueuedTurn key={t.id} turn={t} messages={turnMessages(timeline, t.id)} jobName={jobNames(t)} />
@@ -106,7 +107,7 @@ function LoadOlder({ threadId }: { threadId: string }) {
   )
 }
 
-function TurnSection({ group, startedAt, jobName, latest, last }: { group: TurnGroup; startedAt: string | undefined; jobName: string | undefined; latest: string | undefined; last: boolean }) {
+function TurnSection({ group, startedAt, jobName, latest, last, activity }: { activity?: Activity; group: TurnGroup; startedAt: string | undefined; jobName: string | undefined; latest: string | undefined; last: boolean }) {
   const { turn, items } = group
   const parts = useMemo(() => layoutTurn(items), [items])
   const ended = !turnActive(turn.status)
@@ -139,7 +140,7 @@ function TurnSection({ group, startedAt, jobName, latest, last }: { group: TurnG
           return (
             <div key={p.items[0]!.id} className="flex flex-col gap-2.5">
               {inlinePlan}
-              <Process items={p.items} ended={ended} answered={answered} endedAt={turn.completedAt ?? undefined} />
+              <Process items={p.items} activity={p === shown.at(-1) ? activity : undefined} endedAt={turn.completedAt ?? undefined} />
             </div>
           )
         }

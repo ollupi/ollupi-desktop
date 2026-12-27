@@ -16,8 +16,7 @@ import { useConnection } from '../../gateway/connection'
 import { useLocale, useT } from '../../i18n'
 import { fileSize } from '../../i18n/format'
 import { RoamingWolf } from '../common/wolf/WolfCanvas'
-import type { WolfState } from '../common/wolf/wolfEngine'
-import type { WolfStatusTone } from '../common/wolf/WolfStatusPill'
+import type { TurnStatus } from './activity'
 
 interface ComposerProps {
   /** The draft this box holds and writes to: a conversation's, or the
@@ -26,9 +25,7 @@ interface ComposerProps {
   placeholder: string
   running?: boolean
   /** The wolf's live pose & status capsule (replaces the standalone bottom StatusLine). */
-  wolfPose?: WolfState
-  wolfStatus?: string
-  wolfTone?: WolfStatusTone
+  wolfStatus?: TurnStatus
   onWolfStatusClick?: () => void
   answering?: boolean
   disabled?: boolean
@@ -48,7 +45,7 @@ const actionButton =
 export const chip =
   'relative flex h-8 max-w-72 min-w-0 shrink items-center cursor-pointer rounded-lg px-2 text-small font-medium text-fg-muted transition-colors duration-100 ease-standard hover:bg-canvas hover:text-fg active:scale-95 focus-within:ring-3 focus-within:ring-focus'
 
-export function Composer({ draft, placeholder, running, answering, wolfPose, wolfStatus, wolfTone, onWolfStatusClick, disabled, onSubmit, onStop, toolbar }: ComposerProps) {
+export function Composer({ draft, placeholder, running, answering, wolfStatus, onWolfStatusClick, disabled, onSubmit, onStop, toolbar }: ComposerProps) {
   const { text, attachments } = useDraft(draft)
   const [sending, setSending] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -94,6 +91,7 @@ export function Composer({ draft, placeholder, running, answering, wolfPose, wol
     }
   }
 
+  const waiting = wolfStatus?.waiting
   const quiet = answering && !text && attachments.length === 0
   const blocked = (!text.trim() && attachments.length === 0) || sending || disabled || noModel
 
@@ -126,12 +124,13 @@ export function Composer({ draft, placeholder, running, answering, wolfPose, wol
     <div data-composer className="relative mx-auto w-full max-w-thread shrink-0 px-6 pb-5">
       <div className="pointer-events-none absolute -top-[52px] right-10 z-10">
         <RoamingWolf
-          pose={wolfPose ?? (answering ? 'alert' : running ? 'trot' : 'sit')}
+          pose={waiting || answering ? 'alert' : wolfStatus ? 'play' : running ? 'trot' : 'sit'}
+          symbol={wolfStatus?.symbol}
           size={72}
           radius={26}
-          statusLabel={wolfStatus}
-          statusTone={wolfTone}
-          onStatusClick={onWolfStatusClick}
+          statusLabel={wolfStatus?.label}
+          statusTone={waiting ? 'waiting' : 'normal'}
+          onStatusClick={waiting ? onWolfStatusClick : undefined}
           interactive
         />
       </div>
