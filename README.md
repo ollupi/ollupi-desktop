@@ -3,7 +3,7 @@
   <img alt="Ollupi" src="assets/brand/wordmark.svg" width="220">
 </picture></h1>
 
-**Ollupi Desktop** is the macOS client for the [Ollupi agent runtime](https://github.com/0xfakeSpike/ollupi). Run a self-contained local engine on your Mac, or connect to a remote server — with workspaces, approvals, built-in browser, terminal, files, and scheduled tasks in one Dusk-themed Electron app.
+**Ollupi Desktop** is the macOS client for the [Ollupi agent runtime](https://github.com/ollupi/ollupi). Run a self-contained local engine on your Mac, or connect to a remote server — with workspaces, approvals, built-in browser, terminal, files, and scheduled tasks in one Dusk-themed Electron app.
 
 [Download latest](https://github.com/ollupi/ollupi-desktop/releases/latest) · [中文使用指南](https://ollupi.app/zh/app/) · [English guide](https://ollupi.app/app/) · [Developer docs](docs/README.md)
 
@@ -47,4 +47,4 @@ Download the **unsigned IPA** from [Ollupi iOS Releases](https://github.com/ollu
 
 ## License
 
-[MIT](LICENSE) · [Go runtime](https://github.com/0xfakeSpike/ollupi) · [iOS app](https://github.com/ollupi/ollupi-ios)
+[MIT](LICENSE) · [Go runtime](https://github.com/ollupi/ollupi) · [iOS app](https://github.com/ollupi/ollupi-ios)

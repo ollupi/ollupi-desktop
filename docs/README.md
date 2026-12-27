@@ -33,4 +33,4 @@ pnpm test
 
 - [Releases & update channel](releases.md)
 - [Product overview](../apps/desktop/PRODUCT.md) · [Design language (Dusk)](../packages/ui/DESIGN.md)
-- [Bilingual docs site](https://github.com/0xfakeSpike/ollupi-docs)
+- [Bilingual docs site](https://github.com/ollupi/ollupi-docs)

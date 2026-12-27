@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const checkout = resolve(process.env.OLLUPI_DIR || join(root, '..', 'Ollupi'))
+const checkout = resolve(process.env.OLLUPI_DIR || join(root, '..', 'ollupi'))
 const runner = resolve(process.env.OLLUPI_MAC_RUNNER_DIR || join(root, '..', 'ollupi-sandbox-macos'))
 const bin = join(root, 'apps', 'desktop', 'resources', 'bin')
 if (!existsSync(join(checkout, 'sandbox', 'macrunner', 'provider.go'))) {

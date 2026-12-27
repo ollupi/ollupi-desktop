@@ -14,14 +14,14 @@ describe('suggest', () => {
   const visited = [
     visit('https://mail.google.com/mail/u/0/', 'Inbox', 40, 0),
     visit('https://www.github.com/', 'GitHub', 3, 1),
-    visit('https://github.com/0xfakeSpike/ollupi', 'ollupi', 9, 0),
+    visit('https://github.com/ollupi/ollupi', 'ollupi', 9, 0),
     visit('https://digit.example/', 'Digits', 50, 0),
     visit('https://news.example/old', 'GitHub news', 30, 200),
   ]
 
   it('puts addresses that begin with what is typed first, then word starts, then the rest', () => {
     expect(suggest('git', visited, [], NOW).items.map((p) => p.url)).toEqual([
-      'https://github.com/0xfakeSpike/ollupi',
+      'https://github.com/ollupi/ollupi',
       'https://www.github.com/',
       'https://news.example/old',
       'https://digit.example/',
@@ -30,7 +30,7 @@ describe('suggest', () => {
 
   it('completes to the site while what is typed is within its name, then to the page', () => {
     expect(suggest('git', visited, [], NOW).inline).toEqual({ text: 'github.com', url: 'https://github.com/' })
-    expect(suggest('github.com/0x', visited, [], NOW).inline).toEqual({ text: 'github.com/0xfakeSpike/ollupi', url: 'https://github.com/0xfakeSpike/ollupi' })
+    expect(suggest('github.com/ol', visited, [], NOW).inline).toEqual({ text: 'github.com/ollupi/ollupi', url: 'https://github.com/ollupi/ollupi' })
     expect(suggest('inbox', visited, [], NOW).inline).toBeUndefined()
     expect(suggest('https://git', visited, [], NOW).inline).toBeUndefined()
   })
