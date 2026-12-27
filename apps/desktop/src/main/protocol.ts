@@ -12,6 +12,8 @@ const CSP = (sources: string[]) => [
   "style-src 'self' 'unsafe-inline'",
   // An attachment, from the bytes the gateway serves over HTTP.
   "img-src 'self' data: blob: https:",
+  // Workspace videos use object URLs after an authenticated gateway fetch.
+  "media-src 'self' blob:",
   "font-src 'self' data:",
   // A PDF in the files panel, from its bytes.
   'frame-src blob:',
