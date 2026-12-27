@@ -9,7 +9,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../platform/desktop', () => ({ desktop: { browser: { forget: vi.fn() } } }))
 
-import { threadsDomain, useThreads } from './threads'
+import { loadArchivedThreads, restoreThreads, useArchivedThreads, threadsDomain, useThreads } from './threads'
+import { setClient } from '../gateway/connection'
 import { useWorkspaces } from './workspaces'
 
 const settings = { permissions: {} }
@@ -85,6 +86,19 @@ describe('the thread list after a reconnect', () => {
     expect(useThreads.getState().more).toEqual({ w: false })
   })
 
+  it('ignores a completed page if its client closes before reconciliation', async () => {
+    const old = thread('previous', '')
+    const next = thread('next', '')
+    const { client } = gateway({ w: [{ data: [old], seq: 7, hasMore: false }] })
+    const pending = threadsDomain.sync!(client)
+    Object.defineProperty(client, 'isClosed', { value: true })
+    threadsDomain.disconnect!()
+    restoreThreads([next], { w: true })
+    await pending
+    expect(useThreads.getState().list).toEqual([next])
+    expect(useThreads.getState().more).toEqual({ w: true })
+  })
+
   it('keeps a thread announced while the pages were on their way', async () => {
     const a = thread('a', '2026-01-02T00:00:00Z')
     const b = thread('b', '2026-01-03T00:00:00Z')
@@ -97,5 +111,39 @@ describe('the thread list after a reconnect', () => {
     await threadsDomain.sync!(client)
 
     expect(useThreads.getState().list.map((t) => t.id)).toEqual(['b', 'a'])
+  })
+
+  it('keeps each page’s version when a live rename arrives between pages', async () => {
+    const rows = Array.from({ length: 51 }, (_, i) => thread(String(i), new Date(1700000000000 - i * 1000).toISOString()))
+    restoreThreads(rows, { w: false })
+    let count = 0
+    const { client, announce } = gateway({ w: [
+      { data: rows.slice(0, 50), seq: 5, hasMore: true },
+      { data: rows.slice(50), seq: 7, hasMore: false },
+    ] }, () => {
+      if (++count === 2) announce({ threadId: '0', thread: { ...rows[0], title: 'live' }, seq: 6 })
+    })
+    const off = threadsDomain.bind!(client)
+    await threadsDomain.sync!(client)
+    off()
+    expect(count).toBe(2)
+    expect(useThreads.getState().list.find(t => t.id === '0')?.title).toBe('live')
+  })
+
+  it('keeps the archive when reconnecting at the same commit', async () => {
+    const row = { ...thread('a', ''), archivedAt: '2026-12-27' }
+    const page = { data: [row], seq: 8, hasMore: false }
+    const client = { call: async () => page } as unknown as OllupiClient
+    useWorkspaces.setState({ list: [] })
+    setClient(client)
+    try {
+      await loadArchivedThreads('start')
+      expect(useArchivedThreads.getState().list).toEqual([row])
+      threadsDomain.closed!()
+      await threadsDomain.sync!(client)
+      expect(useArchivedThreads.getState().list).toEqual([row])
+    } finally {
+      setClient(undefined)
+    }
   })
 })

@@ -17,7 +17,7 @@ import { onRequest, type PendingRequest } from './requests'
 import { useThreads } from './threads'
 
 export const noticeKinds = ['approval', 'question', 'completed', 'failed'] as const
-export type NoticeKind = (typeof noticeKinds)[number]
+type NoticeKind = (typeof noticeKinds)[number]
 
 const KEY = 'ollupi.notifications'
 
@@ -66,6 +66,10 @@ function tellRequest(r: PendingRequest): void {
 }
 
 export const notificationsDomain: Domain = {
+  disconnect: () => {
+    told.clear()
+    ended.clear()
+  },
   bind: (client) => {
     const offs = [
       onRequest(tellRequest),

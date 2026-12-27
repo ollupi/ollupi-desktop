@@ -10,10 +10,9 @@ import { RpcError, type OllupiClient } from '@ollupi/client'
 import { ErrorCode, type UserChangedNotification, type UserRow } from '@ollupi/protocol'
 import { create } from 'zustand'
 import type { Profile } from '../../../shared/ipc'
-import { gateway, useConnection } from '../gateway/connection'
+import { gateway } from '../gateway/connection'
 import type { Domain } from '../gateway/domain'
 import { desktop } from '../platform/desktop'
-import { resetForProfile } from './navigation'
 
 interface ProfileStore {
   /** Every profile for the operator's connection; only its own for another. */
@@ -23,28 +22,7 @@ interface ProfileStore {
   operator: boolean
 }
 
-/** The last profile the window opened as. Kept here as well as in the main
- * process so a draft is that profile's from the first frame, before the
- * connection has synced. */
-const KEPT = 'ollupi.profile'
-
-function kept(): string | undefined {
-  try {
-    return localStorage.getItem(KEPT) ?? undefined
-  } catch {
-    return undefined
-  }
-}
-
-function keep(id: string | undefined): void {
-  try {
-    if (id) localStorage.setItem(KEPT, id)
-  } catch {
-    // A window that cannot keep it still works: the sync sets it again.
-  }
-}
-
-export const useProfile = create<ProfileStore>()(() => ({ list: [], current: kept(), operator: false }))
+export const useProfile = create<ProfileStore>()(() => ({ list: [], current: undefined, operator: false }))
 
 /** The commit the list holds: a change at or before it is in it already. */
 let seen = 0
@@ -63,16 +41,6 @@ function changed({ user, seq }: UserChangedNotification): void {
 const sorted = (list: Profile[]) => list.sort((a, b) => a.id.localeCompare(b.id))
 
 async function read(client: OllupiClient): Promise<void> {
-  const backend = useConnection.getState().backend
-  const current = backend?.status === 'ready' ? backend.profile : undefined
-  const before = useProfile.getState().current
-  if (current && before !== current) {
-    // The main process stood in another profile (the chosen one is gone):
-    // nothing of the old one's stays on screen.
-    keep(current)
-    useProfile.setState({ current })
-    resetForProfile()
-  }
   try {
     const { result, newer } = await client.snapshot('user/list', {}, ['user/changed'])
     seen = result.seq
@@ -86,10 +54,12 @@ async function read(client: OllupiClient): Promise<void> {
 }
 
 export const profileDomain: Domain = {
+  enter: ({ profile }) => useProfile.setState({ current: profile }),
   bind: (client) => client.on('user/changed', changed),
   sync: read,
   disconnect: () => {
     seen = 0
+    useProfile.setState(useProfile.getInitialState())
   },
 }
 
@@ -131,11 +101,6 @@ export async function deleteProfile(profile: Profile): Promise<void> {
  * the new one's to show, so the window opens on the new profile's draft. */
 export async function switchProfile(id: string): Promise<void> {
   if (useProfile.getState().current === id) return
-  // The window opens on the new profile at once — its draft, its boxes — so a
-  // reconnect has nothing of the old one's on screen.
-  keep(id)
-  useProfile.setState({ current: id })
-  resetForProfile()
-  desktop.presence.context(null)
+  // Only the backend state event commits the change, including on a cold start.
   await desktop.profile.select(id)
 }

@@ -29,15 +29,18 @@ export function setDevice(id: string | undefined): void {
   device = id
 }
 
-/** The connection results go out on: an action that ends after its own
- * connection dropped answers on the next. */
-let current: OllupiClient | undefined
-
-/** The stages taken up by this window: each is answered once. */
-const taken = new Set<string>()
-/** Results the server did not get, as when the connection dropped: sent
- * again on the next connection, not run again. */
-const unsent = new Map<string, ClientToolResultParams>()
+// A reconnect keeps the queue. Replacing the identity retires it, including
+// promises still running in Electron. Never forward their output to a new owner.
+function newQueue(scope: string) {
+  return {
+    scope,
+    client: undefined as OllupiClient | undefined,
+    taken: new Set<string>(),
+    unsent: new Map<string, ClientToolResultParams>(),
+  }
+}
+type Queue = ReturnType<typeof newQueue>
+let queue = newQueue('')
 
 const RUNNING = 'ollupi.device.running'
 
@@ -97,50 +100,52 @@ function open(item: ItemRow): 'describe' | 'call' | undefined {
   return undefined
 }
 
-function take(client: OllupiClient, threadId: string, item: ItemRow): void {
+function take(owner: Queue, client: OllupiClient, threadId: string, item: ItemRow): void {
+  if (owner !== queue || owner.client !== client) return
   const stage = open(item)
   if (!stage) return
-  const key = `${threadId}/${item.id}/${stage}`
-  if (taken.has(key)) return
-  taken.add(key)
-  void answer(client, threadId, item, stage, key)
+  const key = JSON.stringify([owner.scope, threadId, item.id, stage])
+  if (owner.taken.has(key)) return
+  owner.taken.add(key)
+  void answer(owner, client, threadId, item, stage, key)
 }
 
-async function answer(client: OllupiClient, threadId: string, item: ItemRow, stage: 'describe' | 'call', key: string): Promise<void> {
+async function answer(owner: Queue, client: OllupiClient, threadId: string, item: ItemRow, stage: 'describe' | 'call', key: string): Promise<void> {
   const base = { threadId, itemId: item.id }
   const action = browserAction(item.tool ?? '')
   let args: Record<string, unknown> = {}
   try {
     args = item.arguments ? (JSON.parse(item.arguments) as Record<string, unknown>) : {}
   } catch {
-    return send(client, key, { ...base, error: 'the arguments are not JSON' })
+    return send(owner, client, key, { ...base, error: 'the arguments are not JSON' })
   }
-  if (!action) return send(client, key, { ...base, error: `${item.tool} is not a tool this app runs` })
+  if (!action) return send(owner, client, key, { ...base, error: `${item.tool} is not a tool this app runs` })
   if (!radarAllows(client, threadId, action)) {
-    return send(client, key, { ...base, error: 'Radar scans may only read the X timeline and its photos.' })
+    return send(owner, client, key, { ...base, error: 'Radar scans may only read the X timeline and its photos.' })
   }
   if (stage === 'describe') {
     try {
-      const said = await desktop.browser.describe(threadId, action, args)
-      if ('refused' in said) return send(client, key, { ...base, error: said.refused })
+      const said = await desktop.browser.describe(owner.scope, threadId, action, args)
+      if ('refused' in said) return send(owner, client, key, { ...base, error: said.refused })
       await client.call('clientTool/describe', { ...base, text: said.text, match: said.host })
     } catch (err) {
       // A description the server refuses is not said again; one lost with the
       // connection is, from the next connection's list.
       if (err instanceof RpcError) console.error('the server did not take the description', err)
-      else taken.delete(key)
+      else owner.taken.delete(key)
     }
     return
   }
   if (running().includes(key)) {
-    return send(client, key, { ...base, error: 'the app quit while this ran; whether it was done is not known, so look at the page before doing it again' })
+    return send(owner, client, key, { ...base, error: 'the app quit while this ran; whether it was done is not known, so look at the page before doing it again' })
   }
   let result: ClientToolResultParams
   note(key, true)
   try {
     const files: BrowserFile[] = []
     for (const path of item.client?.files ?? []) files.push(await client.call('clientTool/readFile', { ...base, path }))
-    const done = await desktop.browser.act(threadId, action, args, item.client?.match, files)
+    if (owner !== queue) return
+    const done = await desktop.browser.act(owner.scope, threadId, action, args, item.client?.match, files)
     if (done.ok) {
       const output = action === 'x_feed' ? radarFeed(client, threadId, item.turnId, done.text) : done.text
       result = carried({ ...base, output: fit(output), files: done.files })
@@ -148,25 +153,28 @@ async function answer(client: OllupiClient, threadId: string, item: ItemRow, sta
   } catch (err) {
     result = { ...base, error: errorMessage(err) }
   }
-  await send(client, key, result)
+  await send(owner, client, key, result)
 }
 
-async function send(client: OllupiClient, key: string, result: ClientToolResultParams): Promise<void> {
-  const to = client.isClosed ? current : client
+async function send(owner: Queue, client: OllupiClient, key: string, result: ClientToolResultParams): Promise<void> {
+  if (owner !== queue) return
+  const to = client.isClosed ? owner.client : client
   try {
     if (!to || to.isClosed) throw new ConnectionClosedError('not connected')
     await to.call('clientTool/result', result)
-    unsent.delete(key)
+    if (owner !== queue) return
+    owner.unsent.delete(key)
     note(key, false)
   } catch (err) {
+    if (owner !== queue) return
     // A result the server answered it will not take is not tried again, or
     // one oversized one would be sent on every connection for ever. Only a
     // connection that dropped leaves it to the next.
     if (err instanceof RpcError) {
-      unsent.delete(key)
+      owner.unsent.delete(key)
       note(key, false)
       if (!gone(err)) console.error('the server did not take a device result', err)
-    } else unsent.set(key, result)
+    } else owner.unsent.set(key, result)
   }
 }
 
@@ -176,25 +184,29 @@ function gone(err: unknown): boolean {
 }
 
 export const deviceDomain: Domain = {
+  enter: ({ key }) => { queue = newQueue(key) },
   bind: (client) => {
-    current = client
-    return client.on('item/changed', ({ threadId, item }: ItemChangedNotification) => take(client, threadId, item))
+    const owner = queue
+    owner.client = client
+    return client.on('item/changed', ({ threadId, item }: ItemChangedNotification) => take(owner, client, threadId, item))
   },
   sync: async (client) => {
-    if (!device) return
-    for (const [key, result] of [...unsent]) await send(client, key, result)
+    const owner = queue
+    if (!device || client !== owner.client) return
+    for (const [key, result] of [...owner.unsent]) await send(owner, client, key, result)
+    if (client !== owner.client) return
     const { data } = await client.call('clientTool/list', {})
-    for (const r of data ?? []) take(client, r.threadId, r.item)
+    for (const r of data ?? []) take(owner, client, r.threadId, r.item)
   },
-  closed: releaseConnection,
-  disconnect: releaseConnection,
-}
-
-/** The connection's stages are not answered on it any more; a call in
- * flight finishes on its own and answers on the next connection. */
-function releaseConnection(): void {
-  current = undefined
-  // Any other stage not answered is taken up again from the next
-  // connection's list (a description is only said twice).
-  for (const key of [...taken]) if (!unsent.has(key) && !running().includes(key)) taken.delete(key)
+  closed: () => {
+    queue.client = undefined
+    const active = new Set(running())
+    for (const key of queue.taken) {
+      if (!queue.unsent.has(key) && !active.has(key)) queue.taken.delete(key)
+    }
+  },
+  disconnect: () => {
+    queue.client = undefined
+    queue = newQueue('')
+  },
 }

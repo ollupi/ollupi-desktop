@@ -129,7 +129,7 @@ export async function mediaBytes(scope: string, clear = false): Promise<number> 
 }
 const validatorOf = (r: Response) => r.headers.get('etag') ?? r.headers.get('last-modified')
 
-export interface MediaOptions {
+interface MediaOptions {
   immutable?: boolean
   offline?: boolean
   size?: number

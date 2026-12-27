@@ -132,9 +132,9 @@ export function showMainWindow(): boolean {
 
 /** One message to every window's interface. No windows: nobody hears it, and
  * the caller keeps what it was holding. */
-export function broadcast<T>(channel: string, payload: T): void {
+export function broadcast(channel: string, ...args: unknown[]): void {
   for (const win of BrowserWindow.getAllWindows()) {
-    if (win !== breakoutWin) win.webContents.send(channel, payload)
+    if (win !== breakoutWin) win.webContents.send(channel, ...args)
   }
 }
 

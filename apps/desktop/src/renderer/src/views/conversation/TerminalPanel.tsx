@@ -14,14 +14,9 @@ import '@xterm/xterm/css/xterm.css'
 import { RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useAppearance } from '../../domains/appearance'
-import { gateway } from '../../gateway/connection'
-import { gatewayPath, gatewaySocket } from '../../gateway/http'
-import { run } from '../../gateway/run'
+import { attachTerminal } from '../../domains/terminal'
 import { useT } from '../../i18n'
 import { SidePanel } from './SidePanel'
-
-/** How long a stream lost, not ended, waits before it attaches again. */
-const RETRY_MS = [500, 1000, 2000, 5000]
 
 export function TerminalPanel({ workspace }: { workspace: WorkspaceRow }) {
   const t = useT().conversation.terminal
@@ -30,8 +25,7 @@ export function TerminalPanel({ workspace }: { workspace: WorkspaceRow }) {
   const [restarts, setRestarts] = useState(0)
   const appearance = useAppearance()
   const { id: workspaceId, environmentId } = workspace
-  // The terminal on screen, for restart to end.
-  const shown = useRef<string>(undefined)
+  const stream = useRef<ReturnType<typeof attachTerminal>>(undefined)
 
   useEffect(() => {
     const el = host.current
@@ -70,47 +64,21 @@ export function TerminalPanel({ workspace }: { workspace: WorkspaceRow }) {
     term.loadAddon(fit)
     term.open(el)
     fit.fit()
-    // Each attach streams what the shell printed so far, then what it
-    // prints: the screen starts over with it. A stream lost, not ended,
-    // attaches again.
-    let live = true
-    let socket: WebSocket | undefined
-    let tries = 0
-    let retry: ReturnType<typeof setTimeout> | undefined
-    const attach = async () => {
-      const opened = await run((e) => e.terminal, () => gateway().call('terminal/open', { workspaceId, environmentId, cols: term.cols, rows: term.rows }))
-      if (!live || !opened) return
-      shown.current = opened.terminalId
-      const ws = await gatewaySocket(gatewayPath('terminal', { terminal: opened.terminalId }))
-      if (!live) return ws.close()
-      socket = ws
-      ws.binaryType = 'arraybuffer'
-      ws.onopen = () => {
-        tries = 0
-        term.reset()
-      }
-      ws.onmessage = (ev: MessageEvent<ArrayBuffer | string>) => term.write(typeof ev.data === 'string' ? ev.data : new Uint8Array(ev.data))
-      ws.onclose = (ev) => {
-        if (!live || socket !== ws) return
-        socket = undefined
-        if (ev.code === 1000 && ev.reason.startsWith('exit')) return void term.write(`\r\n${t.exited}\r\n`)
-        retry = setTimeout(() => void attach(), RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)])
-      }
-    }
-    void attach()
-    const encoder = new TextEncoder()
-    const input = term.onData((text) => socket?.readyState === WebSocket.OPEN && socket.send(encoder.encode(text)))
-    const resized = term.onResize(({ cols, rows }) => {
-      const terminalId = shown.current
-      if (terminalId) void gateway().call('terminal/resize', { terminalId, cols, rows }).catch(() => {})
+    const session = attachTerminal(workspaceId, environmentId, {
+      size: () => ({ cols: term.cols, rows: term.rows }),
+      reset: () => term.reset(),
+      write: data => term.write(data),
+      exited: () => term.write(`\r\n${t.exited}\r\n`),
     })
+    stream.current = session
+    const input = term.onData(session.send)
+    const resized = term.onResize(session.resize)
     const observer = new ResizeObserver(() => fit.fit())
     observer.observe(el)
     term.focus()
     return () => {
-      live = false
-      clearTimeout(retry)
-      socket?.close()
+      stream.current = undefined
+      session.dispose()
       dark.removeEventListener('change', recolor)
       observer.disconnect()
       input.dispose()
@@ -131,13 +99,9 @@ export function TerminalPanel({ workspace }: { workspace: WorkspaceRow }) {
           label={t.restart}
           size="sm"
           onClick={() => {
-            const terminalId = shown.current
-            void run(
-              (e) => e.terminal,
-              async () => {
-                if (terminalId) await gateway().call('terminal/close', { terminalId })
-              },
-            ).then(() => setRestarts((n) => n + 1))
+            void stream.current?.close().then(closed => {
+              if (closed) setRestarts(n => n + 1)
+            })
           }}
         >
           <RotateCcw size={14} />

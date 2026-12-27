@@ -11,8 +11,8 @@ import { WolfCanvas } from './WolfCanvas'
 import { HORIZON, POSE_GRASS } from './wolfArt'
 import type { WolfState } from './wolfEngine'
 
-export type WolfPose = 'sit' | 'listen' | 'sniff' | 'trot' | 'rest' | 'sleep'
-export type WolfMood = 'idle' | 'peek' | 'thinking' | 'waiting' | 'still'
+type WolfPose = 'sit' | 'listen' | 'sniff' | 'trot' | 'rest' | 'sleep'
+type WolfMood = 'idle' | 'peek' | 'thinking' | 'waiting' | 'still'
 
 const stateForPose: Record<WolfPose, WolfState> = {
   sit: 'sit',

@@ -26,14 +26,14 @@ const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
 const STALL_MS = 60_000
 
 /** The zip this arch updates from, as latest-mac.yml lists it. */
-export interface ReleaseFile {
+interface ReleaseFile {
   version: string
   url: string
   sha512: string
   size: number
 }
 
-export interface UpdaterOptions {
+interface UpdaterOptions {
   fetch(url: string, init: RequestInit): Promise<Response>
   /** The running app's version and arch. */
   version: string
@@ -49,7 +49,7 @@ export interface UpdaterOptions {
 
 /** How a check looks for releases: the automatic ones watch stable releases
  * only, and the one the person asks for also lists betas. */
-export interface CheckOptions {
+interface CheckOptions {
   prerelease?: boolean
 }
 
@@ -229,14 +229,14 @@ export function releaseFile(manifest: unknown, arch: string): ReleaseFile {
 
 /** One release in GitHub's list: its version, and where its latest-mac.yml
  * can be downloaded when the list names it. */
-export interface Release {
+interface Release {
   version: string
   manifest?: string
 }
 
 /** The published releases in that list. Drafts are not published, and a tag
  * that is not a version is not one of ours. */
-export function releasesOf(list: unknown): Release[] {
+function releasesOf(list: unknown): Release[] {
   if (!Array.isArray(list)) throw new Error('the release list is not a list')
   const out: Release[] = []
   for (const item of list as { draft?: unknown; tag_name?: unknown; assets?: unknown }[]) {

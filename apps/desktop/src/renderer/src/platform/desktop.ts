@@ -85,7 +85,6 @@ function browserShim(): DesktopApi | undefined {
     // main process is not there to see the window.
     presence: { context: () => {}, onRows: () => () => {}, ack: () => {} },
     saveFile: unavailable,
-    openPath: async () => {},
     revealFile: async () => {},
     contextMenu: async () => undefined,
     // A browser follows its own scheme.
@@ -149,7 +148,6 @@ export const desktop: DesktopApi = window.desktop ??
     setBadge: unavailable,
     presence: { context: unavailable, onRows: () => () => {}, ack: unavailable },
     saveFile: unavailable,
-    openPath: unavailable,
     revealFile: unavailable,
     contextMenu: unavailable,
     setColorScheme: unavailable,

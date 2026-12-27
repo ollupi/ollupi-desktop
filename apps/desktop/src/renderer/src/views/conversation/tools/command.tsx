@@ -5,7 +5,7 @@ import type { CommandOutput, ItemRow } from '@ollupi/protocol'
 import { Badge, Block, cn } from '@ollupi/ui'
 import { Terminal } from 'lucide-react'
 import { useT } from '../../../i18n'
-import { CodeBlock, CopyButton } from '../../common/Markdown'
+import { CodeBlock, CopyButton } from '../../common/CodeBlock'
 import { CallRow, ErrorText } from './CallRow'
 import type { ToolView } from './types'
 
@@ -58,7 +58,7 @@ function CommandDetails({ item, call: { command: cmd, output: out } }: { item: I
 }
 
 /** What a command printed and how it exited. */
-export function CommandOutputView({ output: out }: { output: CommandOutput }) {
+function CommandOutputView({ output: out }: { output: CommandOutput }) {
   const m = useT()
   return (
     <>

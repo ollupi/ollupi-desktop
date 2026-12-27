@@ -14,7 +14,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@ollupi/client', () => ({ OllupiClient: { connect: h.connect }, errorMessage: String }))
 vi.mock('../platform/desktop', () => ({
   desktop: {
-    info: async () => ({ device: { id: 'mac', name: 'Mac' } }),
+    info: async () => ({ version: '1.2.3', device: { id: 'mac', name: 'Mac' } }),
     backend: {
       onState: (listener: (state: unknown) => void) => (h.onState = listener),
       state: async () => h.ready,
@@ -27,7 +27,7 @@ vi.mock('../domains/conversation', () => ({ conversationDomain: { sync: h.restSy
 vi.mock('../domains/cron', () => ({ cronDomain: { closed: h.closed, disconnect: h.disconnect } }))
 vi.mock('../domains/models', () => ({ modelsDomain: { closed: h.closed, disconnect: h.disconnect } }))
 vi.mock('../domains/catalog', () => ({ catalogDomain: { closed: h.closed, disconnect: h.disconnect } }))
-vi.mock('../domains/notices', () => ({ noticesDomain: {}, notify: () => 0 }))
+vi.mock('../domains/notices', () => ({ noticesDomain: {}, notify: vi.fn() }))
 vi.mock('../domains/notifications', () => ({ notificationsDomain: { closed: h.closed, disconnect: h.disconnect } }))
 vi.mock('../domains/requests', () => ({ requestsDomain: { closed: h.closed, disconnect: h.disconnect } }))
 vi.mock('../domains/settings', () => ({ settingsDomain: { closed: h.closed, disconnect: h.disconnect } }))
@@ -56,6 +56,7 @@ function fakeClient() {
 
 describe('session', () => {
   beforeEach(() => {
+    vi.stubGlobal('sessionStorage', { getItem: () => null, removeItem: vi.fn() })
     vi.useFakeTimers()
     vi.resetModules()
     h.connect.mockReset()
@@ -66,6 +67,18 @@ describe('session', () => {
     h.check.mockReset()
     h.check.mockResolvedValue(undefined)
     h.restSync.mockResolvedValue(undefined)
+  })
+
+  it('does not show a failed action from a previous identity', async () => {
+    const { run } = await import('./run')
+    const { setBackend } = await import('./connection')
+    const { notify } = await import('../domains/notices')
+    vi.mocked(notify).mockClear()
+    setBackend({ ...h.ready, status: 'ready' })
+    const pending = run(e => e.thread.list, async () => { throw new Error('old server') })
+    setBackend({ status: 'unset' })
+    await pending
+    expect(notify).not.toHaveBeenCalled()
   })
 
   it('keeps to one connect loop when the connection closes during a sync', async () => {
@@ -123,11 +136,14 @@ describe('session', () => {
     expect(h.disconnect).not.toHaveBeenCalled()
     expect(useConnection.getState().synced).toBe(true)
 
+    const { useSearchScreen } = await import('../domains/search')
+    useSearchScreen.setState({ query: 'private', workspaceId: 'one' })
     // Another server: nothing of the last one stays, and the shell waits
     // for that server's first sync.
     h.disconnect.mockClear()
     h.onState?.({ status: 'ready', url: 'ws://127.0.0.1:2/', token: 't.q', profile: 'q' })
     expect(h.disconnect).toHaveBeenCalled()
+    expect(useSearchScreen.getState()).toEqual({ query: '', workspaceId: '' })
     expect(useConnection.getState().synced).toBe(false)
     await vi.advanceTimersByTimeAsync(0)
   })

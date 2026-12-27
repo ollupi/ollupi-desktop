@@ -1,8 +1,6 @@
 // The app's frame: the sidebar, the connection, the backend screen, the
 // app's updates and the contract banner.
 
-import type { ReactNode } from 'react'
-
 export const en = {
   sidebar: {
     newThread: 'New conversation',

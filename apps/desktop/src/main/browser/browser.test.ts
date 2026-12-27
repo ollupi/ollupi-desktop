@@ -2,7 +2,34 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({}))
 
-const { paged, reads } = await import('./browser')
+const { paged } = await import('./snapshots')
+const { reads, BrowserAutomation } = await import('./automation')
+const { Permissions } = await import('./permissions')
+const { BrowserTabs } = await import('./tabs')
+
+describe('browser identity', () => {
+  it('never reads a replacement profile’s tab after awaiting navigation', async () => {
+    const tabs = new BrowserTabs(new Permissions('unused'))
+    tabs.setScope('one')
+    const automation = new BrowserAutomation(tabs)
+    vi.spyOn(tabs, 'open').mockImplementation(async () => { tabs.setScope('two') })
+    const read = vi.spyOn(tabs, 'tab')
+    const pending = automation.act('shared', 'navigate', { url: 'https://example.org' }, undefined, [])
+    await expect(pending).rejects.toThrow('Browser profile changed')
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('keeps work across a reconnect but invalidates it on a round trip', () => {
+    const tabs = new BrowserTabs(new Permissions('unused'))
+    tabs.setScope('one')
+    const check = tabs.guardScope()
+    tabs.setScope('one')
+    expect(check).not.toThrow()
+    tabs.setScope('two')
+    tabs.setScope('one')
+    expect(check).toThrow('Browser profile changed')
+  })
+})
 
 describe('paged', () => {
   it('keeps a short snapshot whole', () => {

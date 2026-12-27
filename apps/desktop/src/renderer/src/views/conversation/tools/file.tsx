@@ -5,7 +5,7 @@ import { createsFile, type ToolCall } from '@ollupi/core'
 import type { FileChange, ItemRow } from '@ollupi/protocol'
 import { FilePen, FilePlus } from 'lucide-react'
 import { useT } from '../../../i18n'
-import { CodeBlock } from '../../common/Markdown'
+import { CodeBlock } from '../../common/CodeBlock'
 import { CallRow, ErrorText, statusFailure } from './CallRow'
 import type { ToolView } from './types'
 

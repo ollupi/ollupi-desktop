@@ -19,7 +19,7 @@ import { useTimeline } from '../../domains/conversation'
 import type { PendingRequest } from '../../domains/requests'
 import { useWorkspace } from '../../domains/workspaces'
 import { useT, type Messages } from '../../i18n'
-import { viewOf } from '../conversation/tools'
+import { useToolView } from '../conversation/tools/registry'
 
 // Decline first, the primary action last.
 const order: Decision[] = ['decline', 'acceptForSession', 'acceptAlways', 'accept']
@@ -28,7 +28,7 @@ export function ApprovalCard({ request }: { request: Extract<PendingRequest, { k
   const m = useT()
   const p = request.params
   const call = useMemo(() => approvalCallOf(p), [p])
-  const { approval } = viewOf(call)
+  const { approval } = useToolView(call)
   const exec = preparedOf(p.preparedExecution)
   const fullAccess = !!exec?.escalated
   const decisions = order.filter((d) => p.availableDecisions.includes(d) && !(fullAccess && d === 'acceptForSession'))

@@ -13,7 +13,7 @@
 
 import type { PresenceContext } from '../../shared/ipc'
 
-export type PresenceState = 'seen' | 'in_app' | 'elsewhere'
+type PresenceState = 'seen' | 'in_app' | 'elsewhere'
 
 /** One stretch of time in milliseconds since the epoch, as the gateway takes it. */
 export interface PresenceSpan {
@@ -31,7 +31,7 @@ export interface PresenceSpan {
  * the limit instead of at the last keystroke errs by at most that much. */
 export const IDLE_SECONDS = 180
 
-export interface MachineOptions {
+interface MachineOptions {
   now(): number
   /** A fresh id per stretch; the gateway extends a row it is sent twice. */
   id(): string

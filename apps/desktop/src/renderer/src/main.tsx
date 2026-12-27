@@ -3,7 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { startAppearance } from './domains/appearance'
 import { startDrafts } from './domains/drafts'
-import { showBrowser, startNavigation } from './domains/navigation'
+import { showBrowser } from './domains/navigation'
 import { startNotifications } from './domains/notifications'
 import { startPresenceWriter } from './domains/presence'
 import { startUpdate } from './domains/update'
@@ -27,7 +27,6 @@ if (isBreakout) {
 } else {
   startLocale()
   startAppearance()
-  startNavigation()
   startDrafts()
   void startSession()
   startPresenceWriter()

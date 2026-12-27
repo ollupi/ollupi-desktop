@@ -11,7 +11,7 @@ export type Panel = 'browser' | 'files' | 'terminal' | 'permissions' | 'context'
 
 /** What a conversation has open beside it: its panel, and the file its Files
  * panel shows. Each conversation's own, so another one shows none of it. */
-export interface PanelState {
+interface PanelState {
   /** The panel beside it, if one is open. */
   panel?: Panel
   /** The file the Files panel shows, a path relative to its workspace's
@@ -28,7 +28,7 @@ export type CapabilityTab = 'skills' | 'mcp' | 'tools'
  * Models, usage and capabilities belong to the platform and are shown only
  * to the operator/admin account inside Settings. */
 export const adminSettingsTabs = ['models', 'usage', 'capabilities'] as const
-export type AdminSettingsTab = (typeof adminSettingsTabs)[number]
+type AdminSettingsTab = (typeof adminSettingsTabs)[number]
 
 export const personalSettingsTabs = [
   'profiles',
@@ -42,14 +42,14 @@ export const personalSettingsTabs = [
   'permissions',
 ] as const
 
-export const settingsTabs = [...personalSettingsTabs, ...adminSettingsTabs] as const
+const settingsTabs = [...personalSettingsTabs, ...adminSettingsTabs] as const
 export type SettingsTab = (typeof settingsTabs)[number]
 
 export function isAdminSettingsTab(tab: SettingsTab): tab is AdminSettingsTab {
   return (adminSettingsTabs as readonly string[]).includes(tab)
 }
 
-export type Screen =
+type Screen =
   | { kind: 'radar' }
   | { kind: 'draft'; workspaceId: string | undefined }
   | { kind: 'thread'; threadId: string }
@@ -94,7 +94,7 @@ interface NavigationStore {
 /** Where a reload was, so it comes back there: the conversation that was on
  * screen. sessionStorage keeps it across a reload and loses it with the
  * window, so a fresh launch still starts on a new conversation. */
-const OPEN_KEY = 'ollupi.openThread'
+let openKey = 'ollupi.openThread'
 
 export const useNavigation = create<NavigationStore>()(() => ({
   screen: { kind: 'draft', workspaceId: undefined },
@@ -109,16 +109,17 @@ export const useNavigation = create<NavigationStore>()(() => ({
 
 /** Puts back the conversation the window showed before a reload, for the
  * session's first sync to read. Called once when the window loads. */
-export function startNavigation(): void {
-  const threadId = sessionStorage.getItem(OPEN_KEY)
+export function startNavigation(scope?: string): void {
+  if (scope) openKey = 'ollupi.openThread.' + scope
+  const threadId = sessionStorage.getItem(openKey)
   if (threadId) useNavigation.setState({ screen: { kind: 'thread', threadId } })
 }
 
 /** Shows a screen, and remembers a conversation for a reload. A model choice
  * belongs to the conversation it was made in. */
 export function go(screen: Screen): void {
-  if (screen.kind === 'thread') sessionStorage.setItem(OPEN_KEY, screen.threadId)
-  else sessionStorage.removeItem(OPEN_KEY)
+  if (screen.kind === 'thread') sessionStorage.setItem(openKey, screen.threadId)
+  else sessionStorage.removeItem(openKey)
   useNavigation.setState((s) => {
     const last = s.screen.kind === 'thread' || s.screen.kind === 'draft' ? s.screen : s.previous
     const scope = modelScope(screen)
@@ -258,7 +259,7 @@ export function focusItem(focus: NavigationStore['focus']): void {
  * The next profile starts on a new conversation with no panels, model,
  * environment or approval inherited from the last one. */
 export function resetForProfile(): void {
-  sessionStorage.removeItem(OPEN_KEY)
+  sessionStorage.removeItem(openKey)
   useNavigation.setState((s) => ({
     // Switched from the settings, the window stays there: they are no
     // conversation's, and the profiles listed say which is now in use.

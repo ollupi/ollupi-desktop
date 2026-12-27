@@ -11,7 +11,7 @@ import { LocalCloudflareStore } from './backend/cloudflare'
 import { serverRefusal, serverSources, ServerStore, sendAccessToken } from './backend/servers'
 import { Db, thisDevice } from './db'
 import { Bookmarks } from './browser/bookmarks'
-import { AgentBrowser } from './browser/browser'
+import { BrowserTabs } from './browser/tabs'
 import { History } from './browser/history'
 import { Permissions } from './browser/permissions'
 import { registerIpc } from './ipc'
@@ -27,7 +27,7 @@ registerAppScheme()
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  const browser = new AgentBrowser(new Permissions(join(app.getPath('userData'), 'browser-permissions.json')))
+  const browser = new BrowserTabs(new Permissions(join(app.getPath('userData'), 'browser-permissions.json')))
   const bookmarks = new Bookmarks(join(app.getPath('userData'), 'bookmarks.json'), join(app.getPath('appData'), 'Google', 'Chrome'))
   const history = new History(join(app.getPath('userData'), 'history.json'))
   // Every page a tab opens, the person's or an agent's.
@@ -70,6 +70,10 @@ if (!app.requestSingleInstanceLock()) {
     },
     refusal: (target) => serverRefusal(net.fetch, target),
   })
+  backend.on('state', state => {
+    if (state.status === 'ready') browser.setScope(state.cacheScope)
+    if (state.status === 'unset') browser.setScope(undefined)
+  })
   const updater = new AppUpdater({
     fetch: net.fetch,
     version: app.getVersion(),
@@ -98,7 +102,7 @@ if (!app.requestSingleInstanceLock()) {
       const target = await servers.target().catch(() => undefined)
       return target ? serverSources(target) : []
     })
-    registerIpc(backend, servers, local, browser, bookmarks, history, updater, presence, device, cloudflare, db)
+    registerIpc({ backend, servers, local, browser, bookmarks, history, updater, presence, device, cloudflare, db })
     // Resolve the active address before loading the renderer's connection policy.
     await backend.start()
     // The interface places its panels as they mount; a window that is

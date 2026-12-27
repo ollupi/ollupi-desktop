@@ -8,9 +8,9 @@
 // read when the sidebar shows it. Renaming, archiving and deleting a
 // thread are here too.
 
-import { compareThreads, removeThread, threadCursor, unread, upsertThread } from '@ollupi/core'
+import { compareThreads, mergeThreadPages, removeThread, threadCursor, unread, upsertThread } from '@ollupi/core'
 import type { OllupiClient } from '@ollupi/client'
-import type { ThreadCursor, ThreadRow } from '@ollupi/protocol'
+import type { ThreadCursor, ThreadListResult, ThreadRow } from '@ollupi/protocol'
 import { create } from 'zustand'
 import { gateway } from '../gateway/connection'
 import type { Domain } from '../gateway/domain'
@@ -46,8 +46,8 @@ const groupKey = (t: Pick<ThreadRow, 'workspaceId'>) => t.workspaceId
 /** The commit each thread was last set at in a list, a deletion included:
  * one map for the list of those not archived, one for the archived list,
  * since each is read on its own. */
-const listedSeqs = new Map<string, number>()
-const archivedSeqs = new Map<string, number>()
+let listedSeqs = new Map<string, number>()
+let archivedSeqs = new Map<string, number>()
 
 /** The archived list follows changes from its first read on, the read's
  * own way there included. */
@@ -60,13 +60,35 @@ const live = new Set<string>()
 /** Whether what a commit at seq says of a thread is newer than what the
  * list holds; if it is, the list holds it from now on. */
 function newer(seqs: Map<string, number>, threadId: string, seq: number): boolean {
-  if (seq <= (seqs.get(threadId) ?? 0)) return false
+  if (seq <= (seqs.get(threadId) ?? -1)) return false
   seqs.set(threadId, seq)
   return true
 }
 
-/** The rows of a page that are newer than what the list holds. */
-const fresh = (seqs: Map<string, number>, page: { data: ThreadRow[]; seq: number }) => page.data.filter((t) => newer(seqs, t.id, page.seq))
+function mergeListed(held: ThreadRow[], pages: ThreadListResult[]): ThreadRow[] {
+  const merged = mergeThreadPages(held, listedSeqs, pages, false)
+  listedSeqs = merged.versions
+  return merged.list
+}
+
+/** Only this module writes the sidebar. A resume may race with a newer event. */
+export function resumedThread(row: ThreadRow, seq: number): void {
+  if (!newer(listedSeqs, row.id, seq)) return
+  useThreads.setState(s => ({ list: upsertThread(s.list, row) }))
+}
+
+export function missingThread(id: string): void {
+  useThreads.setState(s => ({ list: removeThread(s.list, id) }))
+  useArchivedThreads.setState(s => ({ list: s.list?.filter(t => t.id !== id) }))
+  forgetThread(id)
+}
+
+function forgetThread(id: string): void {
+  void desktop.browser.forget(id)
+  forgetPanel(id)
+  forgetDraft(id)
+  if (openThreadId() === id) go({ kind: 'draft', workspaceId: undefined })
+}
 
 /** How many pages of rows each workspace had read, so a reconnect reads as
  * many again: a thread deleted or archived meanwhile has no event to say so,
@@ -84,20 +106,21 @@ export function restoreThreads(list: ThreadRow[], more: Record<string, boolean>)
 
 /** Reads a group's first page, or the page after the threads already read. */
 async function readGroup(workspaceId: string, from: 'start' | 'more'): Promise<void> {
+  const client = gateway()
   const read = useThreads.getState().list.filter((t) => groupKey(t) === workspaceId)
   const last = from === 'more' ? read.at(-1) : undefined
   useThreads.setState((s) => ({ loading: { ...s.loading, [workspaceId]: true } }))
   try {
-    const page = await gateway().call('thread/list', { workspaceId, after: last && threadCursor(last), limit: PAGE_SIZE }, LIST_TIMEOUT_MS)
-    const rows = fresh(listedSeqs, page)
+    const page = await client.call('thread/list', { workspaceId, after: last && threadCursor(last), limit: PAGE_SIZE }, LIST_TIMEOUT_MS)
+    if (client.isClosed) return
     readPages.set(workspaceId, from === 'more' ? (readPages.get(workspaceId) ?? 1) + 1 : 1)
     useThreads.setState((s) => ({
-      list: rows.reduce((acc, t) => upsertThread(acc, t), s.list),
+      list: mergeListed(s.list, [page]),
       more: { ...s.more, [workspaceId]: page.hasMore },
     }))
   } finally {
     useThreads.setState((s) => {
-      if (!s.loading[workspaceId]) return s
+      if (client.isClosed || !s.loading[workspaceId]) return s
       const { [workspaceId]: _, ...loading } = s.loading
       return { loading }
     })
@@ -108,26 +131,25 @@ async function readGroup(workspaceId: string, from: 'start' | 'more'): Promise<v
  * the rows a reconnect can stand behind, and the ones it does not give back
  * are gone. */
 interface Reconciled {
-  page: { data: ThreadRow[]; seq: number; hasMore: boolean }
+  pages: ThreadListResult[]
+  hasMore: boolean
   /** The rows the pages gave back, all of them, not only the fresh ones. */
   ids: Set<string>
 }
 
 async function reconcile(workspaceId: string, client: OllupiClient): Promise<Reconciled> {
   const pages = Math.max(1, readPages.get(workspaceId) ?? 1)
-  const data: ThreadRow[] = []
+  const results: ThreadListResult[] = []
   let after: ThreadCursor | undefined
-  let seq = 0
   let hasMore = false
   for (let i = 0; i < pages; i++) {
     const page = await client.call('thread/list', { workspaceId, after, limit: PAGE_SIZE }, LIST_TIMEOUT_MS)
-    data.push(...page.data)
-    seq = page.seq
+    results.push(page)
     hasMore = page.hasMore
     after = page.data.length ? threadCursor(page.data[page.data.length - 1]!) : undefined
     if (!hasMore) break
   }
-  return { page: { data, seq, hasMore }, ids: new Set(data.map((t) => t.id)) }
+  return { pages: results, hasMore, ids: new Set(results.flatMap(page => page.data.map(t => t.id))) }
 }
 
 /** A thread row changed or went away at seq: each list that holds an older
@@ -138,7 +160,7 @@ async function reconcile(workspaceId: string, client: OllupiClient): Promise<Rec
  * archived one does, for its return. The archived list is not read until
  * the sidebar shows it, and follows nothing until then. */
 function changed(threadId: string, thread: ThreadRow | null, seq: number): void {
-  live.add(threadId)
+  if (useThreads.getState().syncing) live.add(threadId)
   const listed = newer(listedSeqs, threadId, seq)
   if (listed) useThreads.setState((s) => ({ list: thread ? upsertThread(s.list, thread) : removeThread(s.list, threadId) }))
   const archived = followArchived && newer(archivedSeqs, threadId, seq)
@@ -149,12 +171,11 @@ function changed(threadId: string, thread: ThreadRow | null, seq: number): void 
     })
   }
   if (!listed && !archived) return
-  if (!thread || thread.archivedAt) {
+  if (!thread) return forgetThread(threadId)
+  if (thread.archivedAt) {
     void desktop.browser.forget(threadId)
     forgetPanel(threadId)
   }
-  if (!thread) forgetDraft(threadId)
-  if (!thread && openThreadId() === threadId) go({ kind: 'draft', workspaceId: undefined })
 }
 
 /** Threads being marked read, so a burst of changes asks once. */
@@ -215,29 +236,27 @@ export const threadsDomain: Domain = {
     live.clear()
     try {
       const found = await Promise.all(scopes.map((workspaceId) => reconcile(workspaceId, client)))
+      if (client.isClosed) return
+      const groups = new Map(scopes.map((id, i) => [id, found[i]!]))
       useThreads.setState((s) => ({
-        list: found
-          .flatMap((f) => fresh(listedSeqs, f.page))
-          .reduce(
-            (acc, t) => upsertThread(acc, t),
-            // A row the pages did not give back, and no change announced
-            // while they were read, is one that went away meanwhile.
-            s.list.filter((t) => {
-              const at = scopes.indexOf(groupKey(t))
-              return at < 0 || found[at]!.ids.has(t.id) || live.has(t.id)
-            }),
-          ),
-        more: Object.fromEntries(scopes.map((w, i) => [w, found[i]!.page.hasMore])),
+        list: mergeListed(s.list.filter(t => {
+          const group = groups.get(groupKey(t))
+          return !group || group.ids.has(t.id) || live.has(t.id)
+        }), found.flatMap(group => group.pages)),
+        more: Object.fromEntries(scopes.map((w, i) => [w, found[i]!.hasMore])),
       }))
     } finally {
-      useThreads.setState({ syncing: false })
-      live.clear()
+      if (!client.isClosed) {
+        useThreads.setState({ syncing: false })
+        live.clear()
+      }
     }
     if (useArchivedThreads.getState().list) await loadArchivedThreads('start')
   },
   // The list stays while the window reconnects; the reads in flight do not.
   closed: () => useThreads.setState({ syncing: false, loading: {} }),
   disconnect: () => {
+    marking.clear()
     clearOutcomes()
     listedSeqs.clear()
     archivedSeqs.clear()
@@ -258,16 +277,15 @@ export function loadArchivedThreads(from: 'start' | 'more'): Promise<void | unde
   return run((e) => e.thread.archived, async () => {
     const read = from === 'more' ? (useArchivedThreads.getState().list ?? []) : []
     const last = read.at(-1)
+    const client = gateway()
     followArchived = true
-    const page = await gateway().call('thread/list', { archived: true, after: last && threadCursor(last), limit: PAGE_SIZE })
-    const rows = new Map(fresh(archivedSeqs, page).map((t) => [t.id, t]))
+    const page = await client.call('thread/list', { archived: true, after: last && threadCursor(last), limit: PAGE_SIZE })
+    if (client.isClosed) return
     useArchivedThreads.setState((s) => {
-      // A first page stands for the list at its commit, but for what
-      // changed after it.
-      const held = from === 'more' ? (s.list ?? []) : (s.list ?? []).filter((t) => (archivedSeqs.get(t.id) ?? 0) > page.seq)
-      const kept = held.map((t) => rows.get(t.id) ?? t)
-      const known = new Set(kept.map((t) => t.id))
-      return { list: [...kept, ...[...rows.values()].filter((t) => !known.has(t.id))], more: page.hasMore }
+      const held = (s.list ?? []).filter(t => from === 'more' || (archivedSeqs.get(t.id) ?? 0) > page.seq)
+      const merged = mergeThreadPages(held, archivedSeqs, [page], true)
+      archivedSeqs = merged.versions
+      return { list: merged.list, more: page.hasMore }
     })
   })
 }
@@ -300,7 +318,7 @@ export function useThreadRow(id: string | undefined): ThreadRow | undefined {
   return useThreads((s) => (id ? s.list.find((t) => t.id === id) : undefined))
 }
 
-export type ThreadAction = 'rename' | 'archive' | 'delete'
+type ThreadAction = 'rename' | 'archive' | 'delete'
 
 /** A thread row's menu, the system's own: what can be done to it, deleting
  * last. Resolves to the action picked, or undefined. */
@@ -310,7 +328,7 @@ export async function threadMenu(labels: Record<ThreadAction, string>): Promise<
   return actions.find((a) => a === picked)
 }
 
-export type WorkspaceAction = 'settings' | 'archive'
+type WorkspaceAction = 'settings' | 'archive'
 
 /** A workspace's menu, the system's own; archiving last. */
 /** A workspace's menu; a scratch workspace stays with its environment, so it

@@ -13,7 +13,10 @@ vi.mock('./conversation', () => ({
 }))
 
 const call = vi.hoisted(() => vi.fn())
-vi.mock('../gateway/connection', () => ({ gateway: () => ({ call }) }))
+vi.mock('../gateway/connection', async (original) => ({
+  ...await original<typeof import('../gateway/connection')>(),
+  gateway: () => ({ call }),
+}))
 vi.mock('../platform/desktop', () => ({ desktop: {} }))
 vi.stubGlobal('sessionStorage', { removeItem: vi.fn(), setItem: vi.fn() })
 

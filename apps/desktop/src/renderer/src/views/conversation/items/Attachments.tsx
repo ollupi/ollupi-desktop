@@ -11,7 +11,7 @@ import { useOpenThreadId } from '../../../domains/navigation'
 import { useLocale, useT } from '../../../i18n'
 import { fileSize } from '../../../i18n/format'
 import { CachedVideo } from '../../common/CachedVideo'
-import { CodeBlock } from '../../common/Markdown'
+import { CodeBlock } from '../../common/CodeBlock'
 
 /** A message's attachments, in the thread on screen. */
 export function Attachments({ attachments, className }: { attachments: readonly Attachment[] | null | undefined; className?: string }) {

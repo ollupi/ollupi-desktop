@@ -9,7 +9,7 @@ import type { ReactNode } from 'react'
 import { usePendingRequest, type PendingRequest } from '../../../domains/requests'
 import { useT, type Messages } from '../../../i18n'
 import { duration } from '../../../i18n/format'
-import { CodeBlock } from '../../common/Markdown'
+import { CodeBlock } from '../../common/CodeBlock'
 import { ApprovalCard } from '../../requests/ApprovalCard'
 import { QuestionsCard } from '../../requests/QuestionsCard'
 

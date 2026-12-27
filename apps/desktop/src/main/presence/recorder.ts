@@ -15,7 +15,7 @@ export interface PresenceTransport {
   deliver(rows: PresenceInput[]): Promise<void>
 }
 
-export interface RecorderOptions {
+interface RecorderOptions {
   transport: PresenceTransport
   /** Rows per batch, and the pause before a batch is tried again. */
   batch?: number

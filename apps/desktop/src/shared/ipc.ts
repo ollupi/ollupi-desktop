@@ -23,7 +23,7 @@ export type BackendFailure =
    * Host header it was asked with. */
   | { kind: 'remote'; refused: RemoteRefusal; url: string }
 
-export const remoteRefusals = ['access', 'token', 'host'] as const
+const remoteRefusals = ['access', 'token', 'host'] as const
 export type RemoteRefusal = (typeof remoteRefusals)[number]
 
 /** One ollupi server the person registered: `ollupi serve` on this Mac, on
@@ -286,6 +286,7 @@ export interface PresenceContext {
  * twice without harm, so every window gets the batch and the first answer is
  * enough. */
 export interface PresenceBatch {
+  scope?: string
   id: string
   rows: PresenceInput[]
 }
@@ -403,16 +404,16 @@ export interface DesktopApi {
      * deleted, and its pages would only keep the window's memory. */
     forget(thread: string): Promise<void>
     /** Gives a draft's tabs to the thread it started. */
-    handOver(from: string, to: string): Promise<void>
+    handOver(scope: string, from: string, to: string): Promise<void>
     /** What an agent's action would do in the thread's active tab, which
      * the server judges the call by; refused when it cannot be said, as with
      * no page open. */
-    describe(thread: string, action: string, args: Record<string, unknown>): Promise<BrowserDescription | { refused: string }>
+    describe(scope: string, thread: string, action: string, args: Record<string, unknown>): Promise<BrowserDescription | { refused: string }>
     /** Does an agent's action in the thread's active tab. match is the host
      * the call was judged by: an action on a tab that has since moved to
      * another site is refused. files are the ones it was given, as an
      * upload's. */
-    act(thread: string, action: string, args: Record<string, unknown>, match: string | undefined, files: BrowserFile[]): Promise<BrowserOutcome>
+    act(scope: string, thread: string, action: string, args: Record<string, unknown>, match: string | undefined, files: BrowserFile[]): Promise<BrowserOutcome>
     /** The person's bookmarks, and Chrome's to open; add and remove change
      * the person's and answer with them. */
     bookmarks: {
@@ -485,7 +486,6 @@ export interface DesktopApi {
   /** Asks where to save text, suggesting a file name in Documents, and
    * writes it there; undefined when the person cancelled. */
   saveFile(name: string, text: string): Promise<string | undefined>
-  openPath(path: string): Promise<void>
   /** Shows a file in Finder, selected. */
   revealFile(path: string): Promise<void>
   /** A native menu at the pointer; resolves to the chosen item's id, or
@@ -500,8 +500,8 @@ export interface DesktopApi {
   playBreakout(): Promise<void>
   /** Only the user's focus instructions persist in Desktop. */
   radar: {
-    focus(): Promise<string>
-    saveFocus(focus: string): Promise<void>
+    focus(scope: string): Promise<string>
+    saveFocus(scope: string, focus: string): Promise<void>
   }
 }
 
@@ -576,7 +576,6 @@ export const IpcChannel = {
   PresenceRows: 'presence:rows',
   PresenceAck: 'presence:ack',
   SaveFile: 'dialog:saveFile',
-  OpenPath: 'shell:openPath',
   RevealFile: 'shell:revealFile',
   ContextMenu: 'menu:context',
   SetColorScheme: 'theme:setColorScheme',

@@ -8,7 +8,7 @@ import type { OllupiClient } from '@ollupi/client'
 import { RpcError } from '@ollupi/client'
 import { useEffect, useState } from 'react'
 import { desktop } from '../platform/desktop'
-import { gateway } from '../gateway/connection'
+import { cacheScope, gateway } from '../gateway/connection'
 import type { PresenceContext } from '../../../shared/ipc'
 
 /** How often the figure is read again while the window shows. A minute of
@@ -39,7 +39,10 @@ export function usePresenceContext(context: PresenceContext | null): void {
 export function startPresenceWriter(): void {
   desktop.presence.onRows((batch) => {
     void Promise.resolve()
-      .then(() => gateway().call('presence/record', { rows: batch.rows }))
+      .then(() => {
+        if (batch.scope !== cacheScope()) throw new Error('Server changed')
+        return gateway().call('presence/record', { rows: batch.rows })
+      })
       .then(() => desktop.presence.ack({ batch: batch.id, outcome: 'wrote' }))
       .catch((error: unknown) => {
         // A batch the backend refuses as impossible to store is dropped: it

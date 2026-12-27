@@ -7,6 +7,7 @@ import { asRan, callOf, type ToolCall, type ToolKind } from '@ollupi/core'
 import type { ItemRow } from '@ollupi/protocol'
 import { useMemo } from 'react'
 import { useCurrentTimeline } from '../CurrentTimeline'
+import { ToolViewLookup } from './registry'
 import { command } from './command'
 import { file } from './file'
 import { followup, handoff, modelChange } from './hub'
@@ -42,5 +43,5 @@ export function ToolCallView({ item: own }: { item: ItemRow }) {
   const item = useMemo(() => (items ? asRan(items, own) : own), [items, own])
   const call = useMemo(() => callOf(item), [item])
   const { Call } = viewOf(call)
-  return <Call item={item} call={call} />
+  return <ToolViewLookup value={viewOf}><Call item={item} call={call} /></ToolViewLookup>
 }

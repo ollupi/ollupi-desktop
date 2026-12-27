@@ -16,7 +16,8 @@ import { showFile, usePanelFile } from '../../domains/navigation'
 import { useLocale, useT } from '../../i18n'
 import { fileSize } from '../../i18n/format'
 import { ThreadWorkspace } from '../common/FileLink'
-import { CodeBlock, CopyButton, Markdown } from '../common/Markdown'
+import { Markdown } from '../common/Markdown'
+import { CodeBlock, CopyButton } from '../common/CodeBlock'
 import { SidePanel, usePanelWidths } from './SidePanel'
 
 export function FilesPanel({ workspace }: { workspace: WorkspaceRow }) {

@@ -41,7 +41,7 @@ interface StoredServer {
 }
 
 /** The server the app starts itself, as it starts it. */
-export interface ManagedServer {
+interface ManagedServer {
   id: string
   url: string
   gatewayToken: string

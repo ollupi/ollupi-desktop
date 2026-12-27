@@ -34,14 +34,6 @@ function placesOf(m: Messages, workspaces: WorkspaceRow[]): { place: MemoryPlace
 }
 
 export function MemoryScreen({ found }: { found?: { id: string; scope: string } }) {
-  return <MemoryView found={found} />
-}
-
-export function MemorySection() {
-  return <MemoryView embedded />
-}
-
-function MemoryView({ found, embedded = false }: { found?: { id: string; scope: string }; embedded?: boolean }) {
   const m = useT()
   const workspaces = useWorkspaces((s) => s.list)
   const learnModel = useSettings((s) => s.settings?.learnModel)
@@ -172,14 +164,6 @@ function MemoryView({ found, embedded = false }: { found?: { id: string; scope: 
           <MemorySettings />
         </Dialog>
       )}
-      {embedded && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0 flex-1 overflow-x-auto">
-            <Tabs label={m.memory.screen.scope} orientation="horizontal" tabs={scopes} value={scope} onChange={setScope} />
-          </div>
-          {controls}
-        </div>
-      )}
       {workspace && <h2 className="truncate text-title" title={workspaceCaption(m, workspace)}>{workspaceCaption(m, workspace)}</h2>}
       <div className="flex items-center gap-3">
         <label className="management-card flex h-10 min-w-0 flex-1 items-center gap-2 px-3.5 focus-within:ring-3 focus-within:ring-focus">
@@ -256,8 +240,6 @@ function MemoryView({ found, embedded = false }: { found?: { id: string; scope: 
       )}
     </>
   )
-
-  if (embedded) return <div className="flex flex-col gap-4">{body}</div>
 
   return (
     <NavPage

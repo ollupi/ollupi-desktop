@@ -5,7 +5,7 @@ import type { Attention } from './signals'
 
 vi.mock('electron', () => ({}))
 
-const ready: BackendState = { status: 'ready', url: 'ws://localhost:1/', token: 't', profile: 'default' }
+const ready: BackendState = { status: 'ready', url: 'ws://localhost:1/', token: 't', profile: 'default', cacheScope: 'one' }
 const thread: PresenceContext = { threadId: 't1', workspaceId: 'w1' }
 
 /** A backend that says when it is up, without a process behind it. */
@@ -97,6 +97,22 @@ function harness(want: { autoAck?: boolean } = {}): {
 }
 
 describe('Presence', () => {
+  it('holds offline rows for the profile that recorded them', async () => {
+    const h = harness({ autoAck: true })
+    h.backend.set({ status: 'stopped' })
+    h.watch.focus?.(true)
+    h.presence.setContext(thread)
+    await pause(10)
+    h.watch.focus?.(false)
+    h.backend.set({ status: 'ready', url: 'ws://localhost:1/', token: 't.other', profile: 'other', cacheScope: 'two' })
+    await pause(10)
+    expect(h.sent).toEqual([])
+    h.backend.set(ready)
+    await until(() => h.sent.length > 0)
+    expect(h.sent.every(b => b.scope === 'one')).toBe(true)
+    await h.presence.stop()
+  })
+
   it('hands the conversation on screen to a window to write', async () => {
     const h = harness({ autoAck: true })
     h.watch.focus?.(true)

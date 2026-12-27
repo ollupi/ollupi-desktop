@@ -49,7 +49,7 @@ export function ProfilesSection() {
                 {m.edit}
               </Button>
               {!current && operator && (
-                <Button size="sm" onClick={() => void switchProfile(p.id)}>
+                <Button size="sm" onClick={() => void switchProfile(p.id).catch(err => notify(errorMessage(err)))}>
                   {m.switch}
                 </Button>
               )}

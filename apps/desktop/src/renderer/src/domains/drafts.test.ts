@@ -8,6 +8,7 @@ vi.hoisted(() => {
 })
 
 import { addDraftFiles, draftOf, forgetDraft, NEW_CONVERSATION, openNewDraft, reopenDraft, sentDraft, setDraftText, startDrafts, useDrafts, workspaceDraft } from './drafts'
+import { setBackend } from '../gateway/connection'
 import { go, useNavigation } from './navigation'
 
 // A window's sessionStorage: kept across a reload, gone with the window.
@@ -112,5 +113,18 @@ describe('drafts', () => {
     forgetDraft('th3')
     reopenDraft('th3', 'again', [])
     expect(draftOf('th3').text).toBe('again')
+  })
+
+  it('separates drafts of the same profile id on different servers across reloads', () => {
+    const select = (server: string) => setBackend({
+      status: 'ready', url: 'ws://' + server, token: 's.admin', profile: 'admin', cacheScope: server,
+    })
+    select('one')
+    setDraftText(NEW_CONVERSATION, 'private')
+    reload()
+    select('two')
+    expect(draftOf(NEW_CONVERSATION).text).toBe('')
+    select('one')
+    expect(draftOf(NEW_CONVERSATION).text).toBe('private')
   })
 })

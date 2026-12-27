@@ -33,6 +33,7 @@ export const workspacesDomain: Domain = {
   },
   disconnect: () => {
     seen = 0
+    useAddingWorkspace.setState({ open: false })
     useWorkspaces.setState({ list: [] })
   },
 }

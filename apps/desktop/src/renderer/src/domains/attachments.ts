@@ -69,7 +69,7 @@ async function upload(file: File, signal: AbortSignal): Promise<UploadResult> {
 }
 
 /** An attachment's content, and an object URL to show it by. */
-export interface AttachmentContent {
+interface AttachmentContent {
   blob: Blob
   url: string
 }

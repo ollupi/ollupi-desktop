@@ -25,7 +25,7 @@ export interface UsageTotals {
   total: number
 }
 
-export interface Usage {
+interface Usage {
   /** Number of local dates covered, including both endpoints. */
   days: number
   /** One row per local day, oldest first; a day without a call is all
@@ -43,7 +43,7 @@ export interface Usage {
   totals: UsageTotals
 }
 
-export type UsageState =
+type UsageState =
   | { status: 'loading' }
   /** The backend that records the rows is not running, so nothing can be
    * asked. */
@@ -56,7 +56,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
 /** The local day a Date falls in, as the engine writes it after its offset. */
 export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
-export interface Range {
+interface Range {
   /** The period's start and its end, exclusive, as instants the engine
    * compares its UTC timestamps with. */
   from: string

@@ -3,8 +3,11 @@
 // connection; the session only runs these hooks.
 
 import type { OllupiClient } from '@ollupi/client'
+import type { Identity } from './connection'
 
 export interface Domain {
+  /** Runs before disk restore, even when the server is offline. */
+  enter?(identity: Identity): void
   /** Subscribes to the gateway events this domain mirrors; returns the
    * unsubscribe. Runs before sync, so nothing between is missed. */
   bind?(client: OllupiClient): () => void

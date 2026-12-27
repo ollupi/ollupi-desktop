@@ -37,6 +37,7 @@ export function notify(message: string, tone: Notice['tone'] = 'danger'): number
  * fail: it names the request's item. A turn's own failure, which names no
  * item, shows in its timeline. */
 export const noticesDomain: Domain = {
+  disconnect: () => useNotices.setState({ notices: [] }),
   bind: (client) =>
     client.on('error', ({ itemId, message }) => {
       if (itemId) notify(message)

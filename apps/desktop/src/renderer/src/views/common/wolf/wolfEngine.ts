@@ -722,7 +722,7 @@ function drawBackHighlight(
   ctx.restore()
 }
 
-export interface RenderOptions {
+interface RenderOptions {
   furColor?: string
   outlineColor?: string
   rimColor?: string

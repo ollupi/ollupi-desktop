@@ -1,5 +1,5 @@
 import type { OllupiClient } from '@ollupi/client'
-import type { WorkspaceRow } from '@ollupi/protocol'
+import type { Model, WorkspaceRow } from '@ollupi/protocol'
 import { create } from 'zustand'
 import { run } from '../gateway/run'
 import { notify } from './notices'
@@ -8,7 +8,7 @@ type Project = Pick<WorkspaceRow, 'id' | 'name' | 'kind' | 'archivedAt'> & Parti
 type Post = { id: string; author: string; text: string; photos: number }
 type Route = { postId: string; workspaceId: string; reason: string }
 
-export const RADAR_WORKSPACE_NAME = 'Radar'
+const RADAR_WORKSPACE_NAME = 'Radar'
 
 export const isRadarWorkspace = (w: Pick<WorkspaceRow, 'kind' | 'name' | 'archivedAt'>): boolean =>
   w.kind === 'project' && !w.archivedAt && w.name === RADAR_WORKSPACE_NAME
@@ -17,7 +17,11 @@ export const radarProjects = (list: Project[]) =>
   list.filter(p => p.kind === 'project' && !p.archivedAt && !isRadarWorkspace(p))
 export const useRadar = create<{ threadId?: string }>()(() => ({}))
 
-let ensuringRadar: Promise<WorkspaceRow> | undefined
+export function radarModel(models: readonly Model[]): Model | undefined {
+  return models.find(m => m.name === 'qwen4' || m.name === 'local/qwen4') ?? models[0]
+}
+
+const pendingWorkspaces = new WeakMap<OllupiClient, Promise<WorkspaceRow>>()
 
 /** Ensures a dedicated ordinary project workspace named "Radar" exists on the
  * selected environment so Radar scans and cron jobs never pollute the default
@@ -30,8 +34,9 @@ export async function ensureRadarWorkspace(
 ): Promise<WorkspaceRow> {
   const existing = workspaces().find(isRadarWorkspace) as WorkspaceRow | undefined
   if (existing) return existing
-  if (ensuringRadar) return ensuringRadar
-  ensuringRadar = (async () => {
+  const pending = pendingWorkspaces.get(client)
+  if (pending) return pending
+  const creating = (async () => {
     const listed = await client.call('environment/listFolders', { environmentId })
     const parent = listed.path.replace(/\/+$/, '')
     let path = `${parent}/${RADAR_WORKSPACE_NAME}`
@@ -55,9 +60,10 @@ export async function ensureRadarWorkspace(
     await client.call('workspace/updateInstructions', { workspaceId: workspace.id, instructions }).catch(() => undefined)
     return workspace
   })().finally(() => {
-    ensuringRadar = undefined
+    pendingWorkspaces.delete(client)
   })
-  return ensuringRadar
+  pendingWorkspaces.set(client, creating)
+  return creating
 }
 
 // Only the current scan can nominate a post. Forget the content when the turn ends.

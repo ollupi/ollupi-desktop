@@ -8,13 +8,6 @@ import { cachedMedia, forgetMedia } from './mediaCache'
 import { gateway, useConnection } from '../gateway/connection'
 import { gatewayFetch, gatewayPath } from '../gateway/http'
 import { run } from '../gateway/run'
-import { desktop } from '../platform/desktop'
-
-/** Opens a path of this Mac (the app's own data and logs) in the app the
- * system gives it. */
-export function openPath(path: string): Promise<void | undefined> {
-  return run((e) => e.files.open, () => desktop.openPath(path))
-}
 
 export function readFolder(workspaceId: string, path: string, environmentId?: string): Promise<FileEntryRow[] | undefined> {
   return run((e) => e.files.list, async () => (await gateway().call('workspace/listFiles', { workspaceId, path, environmentId })).data)
@@ -105,14 +98,4 @@ export async function readMedia(workspaceId: string, path: string, environmentId
       (err.code === ErrorCode.notFound || err.code === ErrorCode.forbidden)) forgetMedia(url)
     return undefined
   }
-}
-
-export async function readImage(workspaceId: string, path: string, environmentId?: string): Promise<string | undefined> {
-  const m = await readMedia(workspaceId, path, environmentId)
-  if (!m) return undefined
-  if (m.kind !== 'image') {
-    URL.revokeObjectURL(m.url)
-    return undefined
-  }
-  return m.url
 }

@@ -8,7 +8,7 @@ import { AutoTextarea, Button, cn, IconButton, useTooltip } from '@ollupi/ui'
 import { ArrowUp, FileText, ListEnd, Paperclip, Square, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { DraftAttachment } from '../../domains/attachments'
-import { addDraftFiles, removeDraftAttachment, sentDraft, setDraftText, useDraft, useDrafts } from '../../domains/drafts'
+import { addDraftFiles, removeDraftAttachment, sentDraft, setDraftText, useDraft, useDraftFocus } from '../../domains/drafts'
 import type { Message, SendMode } from '../../domains/conversation'
 import { useModels } from '../../domains/models'
 import { go } from '../../domains/navigation'
@@ -19,7 +19,7 @@ import { RoamingWolf } from '../common/wolf/WolfCanvas'
 import type { WolfState } from '../common/wolf/wolfEngine'
 import type { WolfStatusTone } from '../common/wolf/WolfStatusPill'
 
-export interface ComposerProps {
+interface ComposerProps {
   /** The draft this box holds and writes to: a conversation's, or the
    * workspace’s new-conversation draft. */
   draft: string
@@ -62,11 +62,12 @@ export function Composer({ draft, placeholder, running, answering, wolfPose, wol
   // Nothing to run a turn on. Said here rather than letting the server refuse
   // the turn in its own words: the first thing a new install meets is this
   // box, and the one thing it can do about it is add a model.
-  const noModel = useConnection((s) => s.synced) && useModels((s) => s.list.length === 0)
+  const synced = useConnection((s) => s.synced)
+  const noModel = useModels((s) => s.list.length === 0) && synced
   // A draft put back after a reload or a switch, or a sent message given
   // back to edit, is there to be continued: the caret goes after it, not
   // where the browser focuses a filled box.
-  const reopened = useDrafts((s) => s.reopened[draft])
+  const reopened = useDraftFocus(draft)
   useEffect(() => {
     const box = input.current
     if (!box) return
@@ -80,11 +81,12 @@ export function Composer({ draft, placeholder, running, answering, wolfPose, wol
   const submit = async (mode: SendMode) => {
     const value = text.trim()
     if ((!value && attachments.length === 0) || sending || disabled) return
+    const owner = useConnection.getState().identity
     setSending(true)
     try {
       if (await onSubmit({ text: value, files: attachments.map((a) => a.file) }, mode)) {
         // What was typed or attached while it went stays for the next message.
-        sentDraft(draft, { text, attachments })
+        sentDraft(draft, { text, attachments }, owner)
       }
     } finally {
       setSending(false)

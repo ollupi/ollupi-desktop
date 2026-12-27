@@ -43,7 +43,7 @@ export interface BackendStates {
   off(event: 'state', listener: (state: BackendState) => void): void
 }
 
-export interface PresenceOptions {
+interface PresenceOptions {
   /** One batch to every window; the first answer settles it. */
   send(batch: PresenceBatch): void
   /** A batch waits this long for an answer. */
@@ -56,7 +56,9 @@ export interface PresenceOptions {
 
 export class Presence {
   private readonly machine: PresenceMachine
-  private readonly recorder: PresenceRecorder
+  private recorder: PresenceRecorder
+  private scope?: string
+  private readonly pendingByScope = new Map<string, PresenceRecorder>()
   /** Batches handed out, waiting for the window that took them. */
   private readonly waiting = new Map<string, (outcome: PresenceAck['outcome']) => void>()
   private readonly timers: ReturnType<typeof setInterval>[] = []
@@ -69,13 +71,17 @@ export class Presence {
     private readonly opts: PresenceOptions,
   ) {
     this.ackMs = opts.ackMs ?? ACK_MS
-    const transport: PresenceTransport = { deliver: (rows) => this.deliver(rows) }
-    this.recorder = new PresenceRecorder({ transport, retryMs: opts.retryMs })
+    this.recorder = this.newRecorder()
     this.machine = new PresenceMachine({
       now: () => Date.now(),
       id: () => randomUUID(),
       write: (span) => this.recorder.record([row(span)]),
     })
+  }
+
+  private newRecorder(): PresenceRecorder {
+    const transport: PresenceTransport = { deliver: (rows) => this.deliver(rows) }
+    return new PresenceRecorder({ transport, retryMs: this.opts.retryMs })
   }
 
   /** Starts watching the window and the backend. */
@@ -117,6 +123,8 @@ export class Presence {
     this.offs.length = 0
     this.backend.off('state', this.onBackend)
     this.machine.stop()
+    for (const recorder of this.pendingByScope.values()) recorder.close()
+    this.pendingByScope.clear()
     // Nothing waiting: quitting does not pause for a round trip that has
     // nothing to carry.
     if (this.recorder.pending === 0) return
@@ -139,12 +147,25 @@ export class Presence {
       const timer = setTimeout(() => settle('failed'), this.ackMs)
       timer.unref()
       this.waiting.set(id, settle)
-      this.opts.send({ id, rows })
+      this.opts.send({ id, rows, scope: this.scope })
     })
   }
 
   private readonly onBackend = (state: BackendState): void => {
-    this.recorder.setReady(state.status === 'ready')
+    if (state.status !== 'ready') {
+      this.recorder.setReady(false)
+      return
+    }
+    if (this.scope !== state.cacheScope) {
+      this.recorder.setReady(false)
+      this.machine.setContext(null)
+      if (this.scope && this.recorder.pending) this.pendingByScope.set(this.scope, this.recorder)
+      else this.recorder.close()
+      this.scope = state.cacheScope
+      this.recorder = (this.scope && this.pendingByScope.get(this.scope)) || this.newRecorder()
+      if (this.scope) this.pendingByScope.delete(this.scope)
+    }
+    this.recorder.setReady(true)
   }
 }
 

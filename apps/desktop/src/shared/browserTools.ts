@@ -2,16 +2,13 @@
 // them at initialize, and the server joins them to the user's tools while
 // it is connected, from whichever server it is. Each tool is
 // browser_<action>, as ollupi names its own tools; the main process's
-// AgentBrowser is asked for the action. A tool with describe acts on the
+// BrowserAutomation is asked for the action. A tool with describe acts on the
 // tab's site: the server asks what a call would do, judges the call by the
 // site (permission rules and approvals go by host), and the call carries
 // that host back, so a tab that moved to another site since is refused.
 
 import type { Annotations, DeviceProvider, DeviceTool } from '@ollupi/protocol'
-
-/** The provider's id, which an MCP server of the same name would clash
- * with; the server keeps the user's own and skips this one then. */
-export const BROWSER_PROVIDER = 'browser'
+import { BROWSER_PROVIDER } from './ipc'
 
 interface Action {
   action: string

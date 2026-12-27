@@ -75,7 +75,6 @@ export const en = {
   files: {
     list: 'Could not read the folder',
     read: 'Could not read the file',
-    open: 'Could not open it',
   },
   browser: {
     open: 'Could not open the page',
@@ -180,7 +179,6 @@ export const zh: typeof en = {
   files: {
     list: '无法读取文件夹',
     read: '无法读取文件',
-    open: '无法打开',
   },
   browser: {
     open: '无法打开网页',

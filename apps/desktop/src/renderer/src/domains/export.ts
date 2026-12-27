@@ -11,7 +11,7 @@ import { desktop } from '../platform/desktop'
 import { notify } from './notices'
 import { threadMarkdown } from './threadMarkdown'
 
-export type ExportFormat = 'markdown' | 'json'
+type ExportFormat = 'markdown' | 'json'
 
 const PAGE_SIZE = 100
 

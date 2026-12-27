@@ -52,9 +52,9 @@ const api: DesktopApi = {
     selectTab: (thread, id) => ipcRenderer.invoke(IpcChannel.BrowserSelectTab, thread, id),
     closeTab: (thread, id) => ipcRenderer.invoke(IpcChannel.BrowserCloseTab, thread, id),
     forget: (thread) => ipcRenderer.invoke(IpcChannel.BrowserForget, thread),
-    handOver: (from, to) => ipcRenderer.invoke(IpcChannel.BrowserHandOver, from, to),
-    describe: (thread, action, args) => ipcRenderer.invoke(IpcChannel.BrowserDescribe, thread, action, args),
-    act: (thread, action, args, match, files) => ipcRenderer.invoke(IpcChannel.BrowserAct, thread, action, args, match, files),
+    handOver: (scope, from, to) => ipcRenderer.invoke(IpcChannel.BrowserHandOver, scope, from, to),
+    describe: (scope, thread, action, args) => ipcRenderer.invoke(IpcChannel.BrowserDescribe, scope, thread, action, args),
+    act: (scope, thread, action, args, match, files) => ipcRenderer.invoke(IpcChannel.BrowserAct, scope, thread, action, args, match, files),
     bookmarks: {
       list: () => ipcRenderer.invoke(IpcChannel.BookmarksList),
       add: (url, title) => ipcRenderer.invoke(IpcChannel.BookmarksAdd, url, title),
@@ -127,15 +127,14 @@ const api: DesktopApi = {
     ack: (ack) => ipcRenderer.send(IpcChannel.PresenceAck, ack),
   },
   saveFile: (name, text) => ipcRenderer.invoke(IpcChannel.SaveFile, name, text),
-  openPath: (path) => ipcRenderer.invoke(IpcChannel.OpenPath, path),
   revealFile: (path) => ipcRenderer.invoke(IpcChannel.RevealFile, path),
   contextMenu: (items) => ipcRenderer.invoke(IpcChannel.ContextMenu, items),
   setColorScheme: (scheme) => ipcRenderer.invoke(IpcChannel.SetColorScheme, scheme),
   setAppIcon: (theme) => ipcRenderer.invoke(IpcChannel.SetAppIcon, theme),
   playBreakout: () => ipcRenderer.invoke(IpcChannel.PlayBreakout),
   radar: {
-    focus: () => ipcRenderer.invoke(IpcChannel.RadarFocus),
-    saveFocus: (focus) => ipcRenderer.invoke(IpcChannel.RadarSaveFocus, focus),
+    focus: (scope) => ipcRenderer.invoke(IpcChannel.RadarFocus, scope),
+    saveFocus: (scope, focus) => ipcRenderer.invoke(IpcChannel.RadarSaveFocus, scope, focus),
   },
 }
 

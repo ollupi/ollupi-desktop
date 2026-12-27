@@ -7,6 +7,7 @@ import { RpcError } from '@ollupi/client'
 import { ErrorCode, GatewayLimits, type SearchResult } from '@ollupi/protocol'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
+import type { Domain } from '../gateway/domain'
 import { gateway } from '../gateway/connection'
 import { run } from '../gateway/run'
 
@@ -18,6 +19,10 @@ const PAUSE_MS = 250
 /** The search screen's query and scope; an empty workspaceId is every
  * workspace and none. */
 export const useSearchScreen = create<{ query: string; workspaceId: string }>()(() => ({ query: '', workspaceId: '' }))
+
+export const searchDomain: Domain = {
+  disconnect: () => useSearchScreen.setState(useSearchScreen.getInitialState()),
+}
 
 export type SearchState =
   | { status: 'idle' }

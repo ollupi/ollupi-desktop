@@ -10,7 +10,7 @@ import { EventEmitter } from 'node:events'
 import type { BackendFailure, BackendState, RemoteRefusal } from '../../shared/ipc'
 import type { ServerTarget } from './servers'
 
-export interface BackendOptions {
+interface BackendOptions {
   /** The server in use, read at every start; undefined when none is. */
   target(): Promise<ServerTarget | undefined>
   /** Who refused a connection to the server, if anyone did. */

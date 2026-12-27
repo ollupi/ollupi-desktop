@@ -50,7 +50,7 @@ Ollupi 的设计语言叫**石与苔**：一张给你自己的事情画的导览
 - **图标资源**　编辑 `assets/brand/app-icon-dusk.svg`，在仓库根目录运行 `node assets/brand/export-desktop.mjs`。Finder 使用 `Ollupi.icns`，Dock 使用带留白的 PNG。详见 [品牌资源说明](../../assets/brand/README.md)。
 - **桌面小狼**　造型借鉴黑背胡狼的大耳朵和背鞍。桌面动画由 `wolfEngine.ts` 绘制，银灰色亮线沿背部轮廓移动。正面朝向用户时左金右蓝，转头时颜色跟随各自的眼睛，眨眼和笑眼也沿用对应颜色。竖耳表示倾听，小跑表示行动，眯眼传递喜悦，趴睡表示安静待命。
 - **字标**：小写 "ollupi"，Manrope 750、字距 −3%，转成路径，不依赖字体。浅底用墨（`#22252a`），深底用纸色（`#ecedea`）。和标识并排时，字的 x 高居中对齐标识的中线，字高（1em）约为标识直径的 46%。
-- **产品界面**：Manrope（`Manrope Variable`）+ 苹方，代码用 JetBrains Mono，按 2.3 的字号。界面里的字标是侧栏顶部红绿灯那一行右端的 "ollupi"（`Wordmark` 组件，即 `wordmark.svg` 的路径，高 20、`fg-muted`），不放图形标识。
+- **产品界面**：Manrope（`Manrope Variable`）+ 苹方，代码用 JetBrains Mono，按 2.3 的字号。界面里的字标是侧栏顶部红绿灯那一行右端的 "ollupi"（使用 `wordmark.svg` 的路径，高 20、`fg-muted`），不放图形标识。
 
 ---
 

@@ -10,10 +10,10 @@ import { create } from 'zustand'
 import { draftAttachment, releaseDraft, type DraftAttachment } from './attachments'
 import { NEW_CONVERSATION } from './draftKey'
 import { go } from './navigation'
-import { useProfile } from './profile'
+import { identity, useConnection } from '../gateway/connection'
 
 /** A message before it is sent: its text and the files that go with it. */
-export interface Draft {
+interface Draft {
   text: string
   attachments: DraftAttachment[]
 }
@@ -28,9 +28,8 @@ const STORE_KEY = 'ollupi.drafts'
 
 /** A box's key, inside the profile the window acts as: two profiles' boxes
  * never meet, and a draft typed under one is not shown under another. */
-function scoped(key: string): string {
-  const profile = useProfile.getState().current
-  return profile ? `${profile}:${key}` : key
+function scoped(key: string, scope = identity()?.key): string {
+  return scope ? JSON.stringify([scope, key]) : key
 }
 
 /** The boxes' drafts, by key, and how many times each box was given a sent
@@ -76,7 +75,7 @@ export function draftOf(key: string): Draft {
 
 /** A box's draft, followed as it changes. */
 export function useDraft(key: string): Draft {
-  const k = scoped(key)
+  const k = useConnection(s => scoped(key, s.identity?.key))
   return useDrafts((s) => s.drafts[k]) ?? NOTHING
 }
 
@@ -109,8 +108,8 @@ export function removeDraftAttachment(key: string, id: string): void {
 /** The box was sent: what went leaves it, and anything typed or attached
  * while it went stays for the next message. The text stays too if it has
  * changed since it was sent. */
-export function sentDraft(key: string, sent: Pick<Draft, 'text' | 'attachments'>): void {
-  const k = scoped(key)
+export function sentDraft(key: string, sent: Pick<Draft, 'text' | 'attachments'>, owner = identity()): void {
+  const k = scoped(key, owner?.key)
   const gone = (useDrafts.getState().drafts[k] ?? NOTHING).attachments.filter((a) => sent.attachments.includes(a))
   gone.forEach(releaseDraft)
   update(k, (d) => ({
@@ -146,7 +145,13 @@ export function openNewDraft(): void {
   focusDraft(NEW_CONVERSATION)
 }
 
+export function useDraftFocus(key: string): number | undefined {
+  const k = useConnection(s => scoped(key, s.identity?.key))
+  return useDrafts(s => s.reopened[k])
+}
+
 export function focusDraft(key: string): void {
+  key = scoped(key)
   const { reopened } = useDrafts.getState()
   useDrafts.setState({ reopened: { ...reopened, [key]: (reopened[key] ?? 0) + 1 } })
 }

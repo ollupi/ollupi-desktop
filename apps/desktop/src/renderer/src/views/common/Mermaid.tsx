@@ -16,7 +16,7 @@ import { parseMermaid, renderMermaidSVG } from 'beautiful-mermaid'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useIsCodeFenceIncomplete } from 'streamdown'
 import { useT } from '../../i18n'
-import { CodeBlock, CopyButton } from './Markdown'
+import { CodeBlock, CopyButton } from './CodeBlock'
 import { useNearViewport } from './useNearViewport'
 
 const dark = window.matchMedia('(prefers-color-scheme: dark)')

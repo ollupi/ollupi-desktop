@@ -28,7 +28,9 @@ import { todosDomain } from '../domains/todos'
 import { workspacesDomain } from '../domains/workspaces'
 import { t } from '../i18n'
 import { desktop } from '../platform/desktop'
-import { setClient, useConnection } from './connection'
+import { searchDomain } from '../domains/search'
+import { startNavigation, resetForProfile } from '../domains/navigation'
+import { identity, setBackend, setClient, useConnection } from './connection'
 import { restoreIndex, trackIndex } from './historyIndex'
 import type { Domain } from './domain'
 
@@ -44,8 +46,12 @@ type ReadyBackend = Extract<BackendState, { status: 'ready' }>
 // workspace, so workspaces come first).
 const besideConversation: Domain[] = [catalogDomain, cronDomain, skillsDomain, todosDomain, deviceDomain]
 /** Every domain, for what a connection's end does to each. */
-const domains: Domain[] = [profileDomain, environmentsDomain, workspacesDomain, threadsDomain, conversationDomain, requestsDomain, noticesDomain, notificationsDomain, modelsDomain, catalogDomain, cronDomain, settingsDomain, skillsDomain, todosDomain, deviceDomain]
-const CLIENT_INFO = { name: 'ollupi-desktop', version: '0.2.0' }
+const shell = [[profileDomain], [environmentsDomain, workspacesDomain], [threadsDomain], [modelsDomain, settingsDomain]]
+const domains: Domain[] = [
+  ...shell.flat(), conversationDomain, ...besideConversation,
+  requestsDomain, noticesDomain, notificationsDomain, searchDomain,
+]
+const clientInfo = { name: 'ollupi-desktop', version: '' }
 const MAX_BACKOFF_MS = 5000
 
 let current: { client: OllupiClient; unbind: () => void } | undefined
@@ -59,30 +65,29 @@ let device: { device: NonNullable<AppInfo['device']>; tools: [typeof browserProv
 export async function startSession(): Promise<void> {
   if (started) return
   started = true
-  const mac = (await desktop.info()).device
+  const { device: mac, version } = await desktop.info()
+  clientInfo.version = version
   device = mac && { device: mac, tools: [browserProvider] }
   setDevice(mac?.id)
   desktop.backend.onState(onBackend)
-  onBackend(await desktop.backend.state())
+  const initial = await desktop.backend.state()
+  if (epoch === 0) onBackend(initial)
 }
-
-/** The server the stores hold. A restart of it keeps them; another server
- * takes them away. */
-let held: { url: string; token: string } | undefined
 
 function onBackend(state: BackendState): void {
   const mine = ++epoch
-  const ready = state.status === 'ready' ? state : undefined
-  // A backend that is starting or stopping between connections says nothing
-  // about which server it is: the window keeps what it shows, as it does
-  // through a restart. A ready state names the server, and one that differs
-  // from the held one takes everything with it.
-  const same = !!ready && held?.url === ready.url && held.token === ready.token
-  const clear = (!!ready && !same) || state.status === 'unset'
-  if (ready) held = { url: ready.url, token: ready.token }
-  useConnection.setState({ backend: state, ...(clear ? { synced: false } : {}) })
+  const previous = identity()
+  const clear = setBackend(state)
   drop(clear)
-  if (ready) void startBackend(ready, mine)
+  if (clear) {
+    if (previous) resetForProfile()
+    const active = identity()
+    if (active) {
+      for (const domain of domains) domain.enter?.(active)
+      startNavigation(active.key)
+    }
+  }
+  if (state.status === 'ready') void startBackend(state, mine)
   else useConnection.setState({ gateway: 'idle' })
 }
 
@@ -100,17 +105,17 @@ async function connect(backend: ReadyBackend, mine: number, status: 'connecting'
   for (let attempt = 0; mine === epoch; attempt++) {
     useConnection.setState({ gateway: status })
     try {
-      const client = await OllupiClient.connect({ url: backend.url, token: backend.token, clientInfo: CLIENT_INFO, device, inspector: await inspector })
+      const client = await OllupiClient.connect({ url: backend.url, token: backend.token, clientInfo, device, inspector: await inspector })
       if (mine !== epoch) return client.close()
       const server = client.protocolSha256
       useConnection.setState({ contractMismatch: server === PROTOCOL_SHA256 ? undefined : { server, ui: PROTOCOL_SHA256 } })
       attach(client)
       // The shell first, so the window appears while the rest is read.
-      await profileDomain.sync?.(client)
-      await Promise.all([environmentsDomain.sync?.(client), workspacesDomain.sync?.(client)])
-      await threadsDomain.sync?.(client)
-      await Promise.all([modelsDomain.sync?.(client), settingsDomain.sync?.(client)])
-      if (client.isClosed) throw new Error('the connection closed while syncing')
+      for (const group of shell) {
+        await Promise.all(group.map(d => d.sync?.(client)))
+        if (mine !== epoch) return
+        if (client.isClosed) throw new Error('the connection closed while syncing')
+      }
       // Only now: a close during the sync fails it, and this loop tries
       // again; a second loop beside it would have the two connections
       // replace each other at the gateway, which keeps one per user.

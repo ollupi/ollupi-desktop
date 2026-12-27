@@ -52,6 +52,7 @@ describe('the calls handed to this Mac', () => {
     h.describe.mockReset()
     h.act.mockReset()
     setDevice('mac')
+    deviceDomain.enter!({ key: 'one', profile: 'admin' })
   })
 
   it('describes a call for the server to judge, and refuses one it cannot', async () => {
@@ -60,7 +61,7 @@ describe('the calls handed to this Mac', () => {
     deviceDomain.bind!(client as never)
     await deviceDomain.sync!(client as never)
     await settle()
-    expect(h.describe).toHaveBeenCalledWith('th', 'click', { ref: 'e3' })
+    expect(h.describe).toHaveBeenCalledWith('one', 'th', 'click', { ref: 'e3' })
     expect(calls).toContainEqual(['clientTool/describe', { threadId: 'th', itemId: 'c1', text: 'Click Buy on shop.example', match: 'shop.example' }])
     expect(calls).toContainEqual(['clientTool/result', { threadId: 'th', itemId: 'c2', error: 'no page is open' }])
     deviceDomain.disconnect!()
@@ -76,14 +77,14 @@ describe('the calls handed to this Mac', () => {
     await deviceDomain.sync!(client as never)
     await settle()
     expect(h.act).toHaveBeenCalledTimes(1)
-    expect(h.act).toHaveBeenCalledWith('th', 'upload', { files: ['a.png'] }, 'shop.example', [{ name: 'a.png', mimeType: 'image/png', data: 'UE5H' }])
+    expect(h.act).toHaveBeenCalledWith('one', 'th', 'upload', { files: ['a.png'] }, 'shop.example', [{ name: 'a.png', mimeType: 'image/png', data: 'UE5H' }])
     expect(calls).toContainEqual(['clientTool/result', { threadId: 'th', itemId: 'c3', output: 'uploaded', files: [] }])
     expect(localStorage.getItem('ollupi.device.running')).toBe('[]')
     deviceDomain.disconnect!()
   })
 
   it('does not run again a call the app quit in the middle of', async () => {
-    localStorage.setItem('ollupi.device.running', JSON.stringify(['th/c5/call']))
+    localStorage.setItem('ollupi.device.running', JSON.stringify([JSON.stringify(['one', 'th', 'c5', 'call'])]))
     const { client, calls } = connection([item({ id: 'c5', status: 'inProgress', client: { ...asked, stage: 'call', match: 'shop.example' } })])
     deviceDomain.bind!(client as never)
     await deviceDomain.sync!(client as never)
@@ -127,6 +128,27 @@ describe('the calls handed to this Mac', () => {
     await settle()
     expect(calls.filter(([method]) => method === 'clientTool/result').length).toBe(sent)
     expect(localStorage.getItem('ollupi.device.running')).toBe('[]')
+    deviceDomain.disconnect!()
+  })
+
+  it.each([true, false])('routes late results only to the original identity (switch = %s)', async (switching) => {
+    let finish!: (result: unknown) => void
+    h.act.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const a = connection([item({ id: 'late-' + switching, status: 'inProgress', client: { ...asked, stage: 'call' } })])
+    const b = connection([])
+    deviceDomain.bind!(a.client as never)
+    await deviceDomain.sync!(a.client as never)
+    a.client.isClosed = true
+    deviceDomain.closed!()
+    if (switching) {
+      deviceDomain.disconnect!()
+      deviceDomain.enter!({ key: 'two', profile: 'other' })
+    }
+    deviceDomain.bind!(b.client as never)
+    await deviceDomain.sync!(b.client as never)
+    finish({ ok: true, text: 'original result', files: [] })
+    await settle()
+    expect(b.calls.filter(([method]) => method === 'clientTool/result')).toHaveLength(switching ? 0 : 1)
     deviceDomain.disconnect!()
   })
 })

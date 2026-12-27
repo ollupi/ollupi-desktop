@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Page } from 'playwright-core'
 
-export interface XPost {
+interface XPost {
   id: string
   author: string
   text: string

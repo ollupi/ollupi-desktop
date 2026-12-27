@@ -24,7 +24,7 @@ vi.mock('../gateway/connection', () => ({ useConnection: { getState: () => ({ ba
 
 import { RpcError } from '@ollupi/client'
 import { ErrorCode } from '@ollupi/protocol'
-import { deleteProfile, profileDomain, useProfile } from './profile'
+import { deleteProfile, profileDomain, switchProfile, useProfile } from './profile'
 
 function client(list: () => Promise<unknown>) {
   return {
@@ -39,11 +39,13 @@ describe('profiles', () => {
   })
 
   it('acts as the profile the backend names, and lists every one for the operator', async () => {
+    profileDomain.enter!({ key: 'one', profile: 'new' })
     await profileDomain.sync?.(client(async () => ({ data: [{ id: 'work', name: 'Work' }, { id: 'new', name: '' }], seq: 3 })))
     expect(useProfile.getState()).toMatchObject({ current: 'new', operator: true, list: [{ id: 'new', name: '' }, { id: 'work', name: 'Work' }] })
   })
 
   it('knows only its own profile on a connection that is not the operator’s', async () => {
+    profileDomain.enter!({ key: 'two', profile: 'new' })
     await profileDomain.sync?.(client(async () => Promise.reject(new RpcError(ErrorCode.forbidden, 'forbidden'))))
     expect(useProfile.getState()).toMatchObject({ current: 'new', operator: false, list: [{ id: 'new', name: 'Me' }] })
   })
@@ -53,5 +55,11 @@ describe('profiles', () => {
     await deleteProfile({ id: 'work', name: 'Work' })
     expect(h.call).toHaveBeenCalledWith('user/delete', { id: 'work' })
     expect(useProfile.getState().list).toEqual([{ id: 'new', name: '' }])
+  })
+
+  it('keeps the active identity when selection fails', async () => {
+    h.select.mockRejectedValueOnce(new Error('failed'))
+    await expect(switchProfile('new')).rejects.toThrow('failed')
+    expect(useProfile.getState().current).toBe('old')
   })
 })

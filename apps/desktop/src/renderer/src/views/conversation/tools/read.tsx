@@ -10,7 +10,7 @@ import { Fragment, type ReactNode } from 'react'
 import { useLocale, useT } from '../../../i18n'
 import { fileSize } from '../../../i18n/format'
 import { useOpenFile } from '../../common/FileLink'
-import { CodeBlock } from '../../common/Markdown'
+import { CodeBlock } from '../../common/CodeBlock'
 import { CallRow, ErrorText, statusFailure } from './CallRow'
 import type { ToolView } from './types'
 

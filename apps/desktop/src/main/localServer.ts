@@ -8,9 +8,9 @@ import { createServer, connect } from 'node:net'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import type { MacSandboxInput, MacSandboxSettings } from '../shared/ipc'
 import { SandboxEndpoints, type SandboxEndpoint } from './backend/sandboxEndpoints'
-import type { ManagedServer, ServerStore } from './backend/servers'
+import type { ServerStore } from './backend/servers'
 
-export interface LocalServerOptions {
+interface LocalServerOptions {
   /** The ollupi binary the app ships. */
   binary: string
   /** Its home: the store, the profiles, the files they work in. */
@@ -26,8 +26,8 @@ export interface LocalServerOptions {
   prepareCloudflare?(): void
 }
 
-export const LOCAL_ENGINE_PORT = 59188
-export const LOCAL_SANDBOX_PORT = 59191
+const LOCAL_ENGINE_PORT = 59188
+const LOCAL_SANDBOX_PORT = 59191
 
 /** How long a start may take before the server is said not to have come up. */
 const READY_MS = 20_000
