@@ -126,7 +126,6 @@ const api: DesktopApi = {
     },
     ack: (ack) => ipcRenderer.send(IpcChannel.PresenceAck, ack),
   },
-  saveFile: (name, text) => ipcRenderer.invoke(IpcChannel.SaveFile, name, text),
   revealFile: (path) => ipcRenderer.invoke(IpcChannel.RevealFile, path),
   contextMenu: (items) => ipcRenderer.invoke(IpcChannel.ContextMenu, items),
   setColorScheme: (scheme) => ipcRenderer.invoke(IpcChannel.SetColorScheme, scheme),

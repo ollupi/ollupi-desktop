@@ -1,6 +1,5 @@
 import { cn, ToolMenu, useTooltip } from '@ollupi/ui'
-import { Download, Ellipsis, FolderTree, Gauge, Globe, ListTodo, SquareTerminal } from 'lucide-react'
-import { exportThread } from '../../domains/export'
+import { Ellipsis, FolderTree, Gauge, Globe, ListTodo, SquareTerminal } from 'lucide-react'
 import { togglePanel, usePanel } from '../../domains/navigation'
 import { useT } from '../../i18n'
 
@@ -24,7 +23,6 @@ const state = (on: boolean) => (on ? 'bg-ink text-ink-fg hover:opacity-90' : 'te
 export function PanelButtons({ workspace, thread, hub = false }: { workspace: boolean; thread: string | undefined; hub?: boolean }) {
   const panel = usePanel()
   const m = useT()
-  const t = m.conversation.more
   const menuPanels: (keyof typeof ICONS)[] = []
   if (workspace && !hub) menuPanels.push('files', 'terminal')
   if (thread) menuPanels.push('context')
@@ -33,23 +31,16 @@ export function PanelButtons({ workspace, thread, hub = false }: { workspace: bo
     const Icon = ICONS[p]
     return { value: p, label: m.conversation.screen[p], icon: <Icon size={14} aria-hidden /> }
   })
-  const actions = thread
-    ? [
-        { label: t.exportMarkdown, icon: <Download size={14} aria-hidden />, onSelect: () => void exportThread(thread, 'markdown') },
-        { label: t.exportJson, icon: <Download size={14} aria-hidden />, onSelect: () => void exportThread(thread, 'json') },
-      ]
-    : []
   return (
     <div className="flex shrink-0 items-center gap-1.5">
       {hub && <PanelButton panel="todos" on={panel === 'todos'} />}
       <PanelButton panel="browser" on={panel === 'browser'} />
       {items.length > 0 && (
         <ToolMenu
-          label={t.label}
+          label={m.conversation.more.label}
           value={panel}
           items={items}
           onPick={togglePanel}
-          actions={actions}
           className={cn(panelButton, state(items.some((item) => item.value === panel)))}
         >
           <Ellipsis size={16} aria-hidden />

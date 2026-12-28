@@ -483,9 +483,6 @@ export interface DesktopApi {
     onRows(listener: (batch: PresenceBatch) => void): () => void
     ack(ack: PresenceAck): void
   }
-  /** Asks where to save text, suggesting a file name in Documents, and
-   * writes it there; undefined when the person cancelled. */
-  saveFile(name: string, text: string): Promise<string | undefined>
   /** Shows a file in Finder, selected. */
   revealFile(path: string): Promise<void>
   /** A native menu at the pointer; resolves to the chosen item's id, or
@@ -575,7 +572,6 @@ export const IpcChannel = {
   PresenceContext: 'presence:context',
   PresenceRows: 'presence:rows',
   PresenceAck: 'presence:ack',
-  SaveFile: 'dialog:saveFile',
   RevealFile: 'shell:revealFile',
   ContextMenu: 'menu:context',
   SetColorScheme: 'theme:setColorScheme',

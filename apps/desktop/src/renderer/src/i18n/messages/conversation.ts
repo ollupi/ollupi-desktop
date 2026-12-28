@@ -70,29 +70,9 @@ export const en = {
   },
   more: {
     label: 'More',
-    exportMarkdown: 'Export as Markdown',
-    exportJson: 'Export all as JSON',
     about: {
       browser: 'Where it reads and clicks web pages; you can take over',
       todos: 'What you asked for, and which project has it',
-    },
-  },
-  export: {
-    label: 'Export',
-    markdown: 'Markdown (.md)',
-    json: 'JSON, every item (.json)',
-    saved: (path: string) => `Saved to ${path}`,
-    words: {
-      you: 'You',
-      agent: 'Agent',
-      attachments: 'Attachments',
-      plan: 'Plan',
-      subagent: (task: string) => `Subagent: ${task}`,
-      started: (title: string) => `Started a conversation: ${title}`,
-      wrote: 'Wrote to a conversation:',
-      answered: (answer: string) => `Answered: ${answer}`,
-      failed: 'The turn failed',
-      stopped: 'Stopped',
     },
   },
   timeline: {
@@ -518,29 +498,9 @@ export const zh: typeof en = {
   },
   more: {
     label: '更多',
-    exportMarkdown: '导出为 Markdown',
-    exportJson: '导出全部（JSON）',
     about: {
       browser: '它看网页、点按钮的地方，你也可以接手',
       todos: '你要办的事，各交给了哪个项目',
-    },
-  },
-  export: {
-    label: '导出',
-    markdown: 'Markdown（.md）',
-    json: 'JSON，含全部条目（.json）',
-    saved: (path) => `已保存到 ${path}`,
-    words: {
-      you: '你',
-      agent: 'agent',
-      attachments: '附件',
-      plan: '计划',
-      subagent: (task) => `子 agent：${task}`,
-      started: (title) => `开了一个会话：${title}`,
-      wrote: '给一个会话发了消息：',
-      answered: (answer) => `回答：${answer}`,
-      failed: '这一轮失败了',
-      stopped: '已停止',
     },
   },
   timeline: {

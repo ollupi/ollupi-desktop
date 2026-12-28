@@ -301,8 +301,7 @@ export function Picker<V extends string>({ label, value, options, onChange, chil
   )
 }
 
-// The conversation header's More menu. Keep the panel toggles and actions
-// in one keyboard sequence, aligned with the right edge of the trigger.
+// The conversation header's panel toggles align with the trigger's right edge.
 export interface ToolMenuItem<V extends string> {
   value: V
   icon: ReactNode
@@ -316,8 +315,6 @@ export interface ToolMenuProps<V extends string> {
   /** The item that is on. */
   value: V | undefined
   onPick(value: V): void
-  /** Below the items, after a separator. */
-  actions?: PickerAction[]
   children: ReactNode
   className?: string
   /** Widest the menu gets. */
@@ -329,7 +326,7 @@ export interface ToolMenuProps<V extends string> {
 const openDelay = 90
 const closeDelay = 260
 
-export function ToolMenu<V extends string>({ label, items, value, onPick, actions = [], children, className, width = 208 }: ToolMenuProps<V>) {
+export function ToolMenu<V extends string>({ label, items, value, onPick, children, className, width = 208 }: ToolMenuProps<V>) {
   const [open, setOpen] = useState<false | 'hover' | 'click'>(false)
   const [place, setPlace] = useState<{ left: number; top?: number; bottom?: number; width: number }>()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -348,11 +345,6 @@ export function ToolMenu<V extends string>({ label, items, value, onPick, action
     setOpen(false)
     if (refocus) trigger.current?.focus()
   }
-  const pick = (then: () => void, byKey: boolean) => {
-    close(byKey)
-    then()
-  }
-
   useLayoutEffect(() => {
     if (!open || !trigger.current) return
     const r = trigger.current.getBoundingClientRect()
@@ -474,7 +466,10 @@ export function ToolMenu<V extends string>({ label, items, value, onPick, action
                   type="button"
                   role="menuitemradio"
                   aria-checked={on}
-                  onClick={(e) => pick(() => onPick(item.value), e.detail === 0)}
+                  onClick={(e) => {
+                    close(e.detail === 0)
+                    onPick(item.value)
+                  }}
                   className={cn(rowClass, on ? 'bg-ink text-ink-fg' : 'text-fg hover:bg-hover focus-visible:bg-hover')}
                 >
                   <span className={cn('flex shrink-0', !on && 'text-fg-muted')}>{item.icon}</span>
@@ -483,19 +478,6 @@ export function ToolMenu<V extends string>({ label, items, value, onPick, action
                 </button>
               )
             })}
-            {items.length > 0 && actions.length > 0 && <div role="separator" className="mx-2 my-1 h-px bg-line" />}
-            {actions.map((action, i) => (
-              <button
-                key={i}
-                type="button"
-                role="menuitem"
-                onClick={(e) => pick(action.onSelect, e.detail === 0)}
-                className={cn(rowClass, 'text-fg-muted hover:bg-hover hover:text-fg focus-visible:bg-hover focus-visible:text-fg')}
-              >
-                {action.icon}
-                <span className="truncate">{action.label}</span>
-              </button>
-            ))}
           </div>,
           document.body,
         )}
