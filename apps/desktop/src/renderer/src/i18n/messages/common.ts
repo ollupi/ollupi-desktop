@@ -52,13 +52,14 @@ export const en = {
   appearance: {
     theme: 'Theme',
     themes: {
-      paper: { name: 'Paper and ink', description: 'Crisp pure white canvas with high-contrast obsidian ink.' },
-      cedar: { name: 'Cedar and cream', description: 'Clean warm-white surfaces with calm pine green.' },
-      stone: { name: 'Stone and moss', description: 'Quiet stone and moss green, for long working hours.' },
-      dusk: { name: 'Dusk', description: 'A soft gradient from warm white to lavender.' },
-      blueprint: { name: 'Blueprint', description: 'Warm stone, a white work surface and cobalt controls.' },
+      paper: { name: 'Paper and ink', description: 'White and ink' },
+      cedar: { name: 'Cedar and cream', description: 'Cream and pine' },
+      stone: { name: 'Stone and moss', description: 'Oat and moss' },
+      dusk: { name: 'Dusk', description: 'Lavender and indigo' },
+      blueprint: { name: 'Blueprint', description: 'Stone and cobalt' },
     },
-    scheme: 'Light or dark',
+    scheme: 'Color mode',
+    current: { light: 'Currently light', dark: 'Currently dark' },
     schemes: { system: 'System', light: 'Light', dark: 'Dark' },
   },
 }
@@ -112,13 +113,14 @@ export const zh: typeof en = {
   appearance: {
     theme: '主题',
     themes: {
-      paper: { name: '纯白曜石', description: '纯粹干净的白底与锐利曜石黑，去灰通透。' },
-      cedar: { name: '雪松素白', description: '素净暖白配温润深松绿，柔和通透久看不累。' },
-      stone: { name: '石与苔', description: '安静的石色和苔绿，适合长时间干活。' },
-      dusk: { name: '暮色', description: '暖白渐入淡紫，夜间转为深靛色。' },
-      blueprint: { name: '蓝图', description: '暖灰底色、清晰的工作面和钴蓝色操作按钮。' },
+      paper: { name: '纯白曜石', description: '纯白与墨黑' },
+      cedar: { name: '雪松素白', description: '暖白与松绿' },
+      stone: { name: '石与苔', description: '燕麦与苔绿' },
+      dusk: { name: '暮色', description: '淡紫与深靛' },
+      blueprint: { name: '蓝图', description: '暖灰与钴蓝' },
     },
-    scheme: '明暗',
+    scheme: '明暗模式',
+    current: { light: '当前为浅色', dark: '当前为深色' },
     schemes: { system: '跟随系统', light: '浅色', dark: '深色' },
   },
 }

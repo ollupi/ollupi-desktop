@@ -4,11 +4,13 @@ import { run } from '../gateway/run'
 
 const RETRY_MS = [500, 1000, 2000, 5000]
 type Size = { cols: number; rows: number }
+export type TerminalStatus = 'connecting' | 'connected' | 'reconnecting' | 'exited' | 'failed'
+
 interface TerminalOutput {
   size(): Size
   reset(): void
   write(data: string | Uint8Array): void
-  exited(): void
+  status(state: TerminalStatus): void
 }
 
 /** A panel owns a stream. Only an explicit restart closes the workspace shell. */
@@ -25,12 +27,19 @@ export function attachTerminal(workspaceId: string, environmentId: string, outpu
 
   function reconnect() {
     if (!live()) return
+    output.status('reconnecting')
     clearTimeout(retry)
     retry = setTimeout(attach, RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)])
   }
 
   function attach() {
-    if (!live() || socket || opening || useConnection.getState().gateway !== 'connected') return
+    if (!live() || socket || opening) return
+    if (useConnection.getState().gateway !== 'connected') {
+      output.status('reconnecting')
+      return
+    }
+    clearTimeout(retry)
+    output.status(tries ? 'reconnecting' : 'connecting')
     opening = true
     void run(e => e.terminal, async () => {
       const opened = await gateway().call('terminal/open', { workspaceId, environmentId, ...output.size() })
@@ -41,22 +50,30 @@ export function attachTerminal(workspaceId: string, environmentId: string, outpu
       socket = ws
       ws.binaryType = 'arraybuffer'
       ws.onopen = () => {
-        if (!live()) return ws.close()
+        if (!live() || socket !== ws) return ws.close()
         tries = 0
         output.reset()
+        output.status('connected')
       }
       ws.onmessage = (event: MessageEvent<ArrayBuffer | string>) => {
-        if (live()) output.write(typeof event.data === 'string' ? event.data : new Uint8Array(event.data))
+        if (live() && socket === ws) output.write(typeof event.data === 'string' ? event.data : new Uint8Array(event.data))
       }
       ws.onclose = event => {
         if (!live() || socket !== ws) return
         socket = undefined
         if (event.code === 1000 && event.reason.startsWith('exit')) {
           stopped = true
-          output.exited()
+          output.status('exited')
         } else reconnect()
       }
-    }).finally(() => { opening = false })
+      return true
+    }).then((attached) => {
+      opening = false
+      if (!attached && live()) {
+        if (useConnection.getState().gateway !== 'connected') output.status('reconnecting')
+        else output.status('failed')
+      }
+    })
   }
 
   const unsubscribe = useConnection.subscribe((now, before) => {

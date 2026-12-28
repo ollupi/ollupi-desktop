@@ -1,12 +1,12 @@
 // run_command: the frozen command, what it printed and how it exited.
 
-import { commandFailed, commandLine, type ToolCall } from '@ollupi/core'
+import { commandFailed, commandLine, formatValue, type ToolCall } from '@ollupi/core'
 import type { CommandOutput, ItemRow } from '@ollupi/protocol'
-import { Badge, Block, cn } from '@ollupi/ui'
-import { Terminal } from 'lucide-react'
+import { Badge, cn } from '@ollupi/ui'
+import { Folder, Terminal } from 'lucide-react'
 import { useT } from '../../../i18n'
-import { CodeBlock, CopyButton } from '../../common/CodeBlock'
-import { CallRow, ErrorText } from './CallRow'
+import { CopyButton } from '../../common/CodeBlock'
+import { CallRow, ErrorText, ToolText } from './CallRow'
 import type { ToolView } from './types'
 
 type Command = Extract<ToolCall, { kind: 'command' }>
@@ -16,8 +16,8 @@ export const command: ToolView<Command> = {
   failure(m, { output }, item) {
     // A command that exits non-zero or is killed failed, though the call
     // itself completed.
-    if (item.status === 'failed') return output ? m.conversation.tool.exit(output.exit_code) : m.conversation.tool.failed
-    if (item.status === 'completed' && output && commandFailed(output)) return output.signal ?? m.conversation.tool.exit(output.exit_code)
+    if (item.status === 'failed' && (!output || !commandFailed(output))) return m.conversation.tool.failed
+    if ((item.status === 'completed' || item.status === 'failed') && output && commandFailed(output)) return output.signal || m.conversation.tool.exit(output.exit_code)
     return undefined
   },
   Call: CommandCall,
@@ -48,48 +48,40 @@ function CommandCall({ item, call }: { item: ItemRow; call: Command }) {
 }
 
 function CommandDetails({ item, call: { command: cmd, output: out } }: { item: ItemRow; call: Command }) {
+  const t = useT().conversation.tool
+  const raw = !out && formatValue(item.result?.output)
   return (
     <>
-      <CodeBlock code={commandLine(cmd)} label={`sh · ${cmd.cwd}`} />
-      {out && <CommandOutputView output={out} />}
       {item.error && <ErrorText text={item.error} />}
+      {out && <CommandOutputView output={out} />}
+      {raw && <ToolText label={t.result} text={raw} />}
+      <div className="flex items-start gap-2 text-small text-fg-muted">
+        <Folder size={14} className="mt-0.5 shrink-0" aria-label={t.directory} />
+        <span className="selectable min-w-0 flex-1 font-mono wrap-anywhere whitespace-pre-wrap">{cmd.cwd}</span>
+        <CopyButton text={cmd.cwd} label={t.copyPart(t.directory)} />
+      </div>
+      <ToolText label={t.command} text={commandLine(cmd)} />
     </>
   )
 }
 
-/** What a command printed and how it exited. */
+/** stderr is also used for progress by successful commands. Only highlight
+ * it as a failure when the command failed. Never concatenate the streams. */
 function CommandOutputView({ output: out }: { output: CommandOutput }) {
-  const m = useT()
+  const t = useT().conversation.tool
+  const failed = commandFailed(out)
   return (
     <>
-      {(out.stdout || out.stderr) && (
-        <Block>
-          <pre className="selectable max-h-80 overflow-auto font-mono text-ui whitespace-pre-wrap">
-            {out.stdout}
-            {out.stderr && <span className="text-danger">{out.stderr}</span>}
-          </pre>
-        </Block>
-      )}
-      <div className="flex flex-wrap gap-x-1.5 text-small text-fg-subtle">
-        {[
-          <span key="exit" className={cn(out.exit_code !== 0 && 'text-danger')}>
-            {m.conversation.tool.exit(out.exit_code)}
-          </span>,
-          out.signal && (
-            <span key="signal" className="text-danger">
-              {out.signal}
-            </span>
-          ),
-          out.truncated && <span key="truncated">{m.conversation.tool.truncated}</span>,
-          ...(out.sandbox_denials ?? []).map((d) => (
-            <span key={d} className="text-warning">
-              {m.conversation.tool.sandboxDenial(d)}
-            </span>
-          )),
-        ]
-          .filter(Boolean)
-          .flatMap((fact, i) => (i === 0 ? [fact] : [<span key={`dot${i}`}>·</span>, fact]))}
+      {/* The row already shows the failing exit code or signal. */}
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-small wrap-anywhere text-fg-muted empty:hidden">
+        {(!failed || out.signal) && <span className={cn('tabular-nums', out.exit_code !== 0 && 'text-danger')}>{t.exit(out.exit_code)}</span>}
+        {out.timed_out_after_sec != null && <span className="text-danger">{t.timeout(out.timed_out_after_sec)}</span>}
+        {out.truncated && <span>{t.truncated}</span>}
+        {out.sandbox_denials?.map((d, i) => <span key={i} className="text-danger">{t.sandboxDenial(d)}</span>)}
+        {!out.stdout && !out.stderr && <span>{t.noOutput}</span>}
       </div>
+      {out.stderr && <ToolText label={t.stderr} text={out.stderr} failed={failed} />}
+      {out.stdout && <ToolText label={t.stdout} text={out.stdout} />}
     </>
   )
 }

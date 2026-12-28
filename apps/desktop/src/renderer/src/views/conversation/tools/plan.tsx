@@ -1,11 +1,13 @@
 // update_plan: the steps and how many are done, as a block of its own.
 
-import type { ToolCall } from '@ollupi/core'
+import { turnTasks, type ToolCall } from '@ollupi/core'
 import type { ItemRow } from '@ollupi/protocol'
 import { Block } from '@ollupi/ui'
 import { ListChecks } from 'lucide-react'
+import { openPanel } from '../../../domains/navigation'
 import { useT } from '../../../i18n'
-import { PlanSteps } from '../PlanSteps'
+import { useCurrentTimeline } from '../CurrentTimeline'
+import { PlanProgress, PlanSteps } from '../PlanSteps'
 import { argumentsApproval, statusFailure } from './CallRow'
 import type { ToolView } from './types'
 
@@ -18,23 +20,28 @@ export const plan: ToolView<Plan> = {
   approval: argumentsApproval,
 }
 
-function PlanCall({ call }: { item: ItemRow; call: Plan }) {
+function PlanCall({ item, call }: { item: ItemRow; call: Plan }) {
   const m = useT()
-  const list = call.plan.plan
-  const done = list.filter((s) => s.status === 'completed').length
+  const timeline = useCurrentTimeline()
+  const tasks = timeline && turnTasks(timeline)
+  // Older snapshots must never link to the newest turn's assignments.
+  const current = tasks?.current?.item.id === item.id ? tasks : undefined
   return (
     <Block
+      className="gap-3 p-4"
       label={
-        <span className="flex items-center gap-1.5">
-          <ListChecks size={14} /> {m.conversation.tool.plan}
-          <span className="tabular-nums">
-            {done}/{list.length}
-          </span>
+        <span className="flex items-center gap-2 text-ui font-semibold text-fg">
+          <ListChecks size={16} aria-hidden /> {m.conversation.tool.plan}
+          <PlanProgress plan={call.plan} />
         </span>
       }
+      actions={current && (
+        <button type="button" onClick={() => openPanel('tasks')} className="h-7 rounded-lg px-2 text-small font-medium text-ink hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none">
+          {m.conversation.tasks.open}
+        </button>
+      )}
     >
-      <PlanSteps plan={call.plan} />
+      <PlanSteps plan={call.plan} tasks={current} />
     </Block>
   )
 }
-

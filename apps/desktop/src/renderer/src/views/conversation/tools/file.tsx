@@ -16,11 +16,20 @@ export const file: ToolView<File> = {
   failure: (m, _call, item) => statusFailure(m, item),
   Call: FileCall,
   approval: {
-    title: (m, call) => (createsFile(call.change) ? m.requests.approval.createFile : m.requests.approval.editFile),
+    title: (m, { change }) => {
+      const name = change.path.slice(change.path.lastIndexOf('/') + 1) || change.path
+      const t = m.requests.approval
+      return createsFile(change) ? t.createFile(name) : t.editFile(name)
+    },
     subject: (call) => call.change.path,
     // The frozen diff is exactly what is written, to this one file.
     consequence: (m, call) => (createsFile(call.change) ? m.requests.approval.createsOnly : m.requests.approval.editsOnly),
-    Body: ({ call }) => <FileDiff change={call.change} />,
+    Body: ({ call }) => (
+      <>
+        <p className="selectable font-mono text-small wrap-anywhere whitespace-pre-wrap text-fg-muted">{call.change.path}</p>
+        <FileDiff change={call.change} />
+      </>
+    ),
     showsContent: true,
   },
 }

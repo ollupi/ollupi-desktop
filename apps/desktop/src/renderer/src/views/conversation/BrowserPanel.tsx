@@ -52,7 +52,7 @@ export function BrowserPanel({ thread }: { thread: string }) {
     // The browser opened: with no tab yet, it starts at Google.
     void desktop.browser.start(thread)
     void desktop.browser.state(thread).then(setState)
-    void desktop.browser.bookmarks.list().then((l) => setOwn(l.own))
+    void desktop.browser.bookmarks.list().then((l) => setOwn(l.own), () => setOwn([]))
     const offState = desktop.browser.onState((t, s) => t === thread && setState(s))
     const offDownload = desktop.browser.onDownloaded((t, d) => t === thread && setSaved(d))
     const offPermission = desktop.browser.onPermissionAsked((t, q) => t === thread && setQuestions((all) => [...all, q]))
@@ -80,7 +80,10 @@ export function BrowserPanel({ thread }: { thread: string }) {
     setPick(-1)
     setCompleting(!deleted)
     const ask = ++asked.current
-    void desktop.browser.suggest(typed).then((o) => ask === asked.current && setOffer(o))
+    void desktop.browser.suggest(typed).then(
+      (o) => ask === asked.current && setOffer(o),
+      () => ask === asked.current && setOffer(undefined),
+    )
   }
   const stopTyping = () => {
     asked.current++
@@ -142,12 +145,37 @@ export function BrowserPanel({ thread }: { thread: string }) {
       bare
       title={t.title}
       closeLabel={t.close}
+      actions={
+        <>
+          <IconButton
+            label={kept ? t.unbookmark : t.bookmark}
+            size="sm"
+            disabled={!open}
+            active={kept}
+            onClick={async () => {
+              if (!state?.url) return
+              const next = await (kept ? removeBookmark(state.url) : addBookmark(state.url, state.title))
+              if (next) setOwn(next)
+            }}
+          >
+            <Star size={14} fill={kept ? 'currentColor' : 'none'} />
+          </IconButton>
+          <IconButton label={t.bookmarks} size="sm" active={listing === 'bookmarks'} data-list-toggle onClick={() => setListing((l) => (l === 'bookmarks' ? undefined : 'bookmarks'))}>
+            <BookMarked size={14} />
+          </IconButton>
+          <IconButton label={t.history} size="sm" active={listing === 'history'} data-list-toggle onClick={() => setListing((l) => (l === 'history' ? undefined : 'history'))}>
+            <History size={14} />
+          </IconButton>
+        </>
+      }
       chrome={
         <>
-          <div role="tablist" aria-label={t.tabs} className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line px-2 py-1">
-            {state?.tabs.map((tab) => (
-              <Tab key={tab.id} tab={tab} active={tab.id === state.active} thread={thread} />
-            ))}
+          <div className="flex items-center gap-1 px-3">
+            <div role="tablist" aria-label={t.tabs} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+              {state?.tabs.map((tab) => (
+                <Tab key={tab.id} tab={tab} active={tab.id === state.active} thread={thread} />
+              ))}
+            </div>
             <IconButton
               label={t.newTab}
               size="sm"
@@ -160,7 +188,7 @@ export function BrowserPanel({ thread }: { thread: string }) {
             </IconButton>
           </div>
           <form
-            className="relative flex shrink-0 items-center gap-1 border-b border-line px-2 py-1.5"
+            className="relative flex shrink-0 items-center gap-1 border-b border-line px-3 py-2"
             onSubmit={(e) => {
               e.preventDefault()
               go(pick >= 0 ? offered[pick]?.url : completion ? inline?.url : address)
@@ -173,7 +201,7 @@ export function BrowserPanel({ thread }: { thread: string }) {
               <ArrowRight size={14} />
             </IconButton>
             <IconButton label={t.reload} size="sm" disabled={!open} onClick={() => void desktop.browser.reload(thread)}>
-              <RotateCw size={14} className={cn(state?.loading && 'animate-spin')} />
+              <RotateCw size={14} className={cn(state?.loading && 'motion-safe:animate-spin')} />
             </IconButton>
             {/* Shows where the page is, unless the person is typing another address. */}
             <Input
@@ -185,11 +213,13 @@ export function BrowserPanel({ thread }: { thread: string }) {
               aria-controls={`${thread}-offered`}
               aria-activedescendant={pick >= 0 ? `${thread}-offered-${pick}` : undefined}
               spellCheck={false}
-              className="ml-1 flex-1 font-mono text-small"
+              className="ml-1 min-w-0 flex-1 px-2 font-mono text-small"
+              title={state?.url}
               placeholder={t.addressPlaceholder}
               value={address === undefined ? (state?.url ?? '') : address + completion}
               onChange={(e) => typing(e.target.value, (e.nativeEvent as InputEvent).inputType?.startsWith('delete') ?? false)}
               onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return
                 if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                   if (!offered.length) return
                   e.preventDefault()
@@ -198,6 +228,7 @@ export function BrowserPanel({ thread }: { thread: string }) {
                   // First what is offered goes, then what was typed.
                   e.preventDefault()
                   if (offered.length || completion) {
+                    asked.current++
                     setOffer(undefined)
                     setCompleting(false)
                     setPick(-1)
@@ -207,26 +238,9 @@ export function BrowserPanel({ thread }: { thread: string }) {
               onFocus={(e) => e.target.select()}
               onBlur={stopTyping}
             />
-            <IconButton
-              label={kept ? t.unbookmark : t.bookmark}
-              size="sm"
-              disabled={!open}
-              active={kept}
-              onClick={async () => {
-                if (!state?.url) return
-                const next = await (kept ? removeBookmark(state.url) : addBookmark(state.url, state.title))
-                if (next) setOwn(next)
-              }}
-            >
-              <Star size={14} fill={kept ? 'currentColor' : 'none'} />
-            </IconButton>
-            <IconButton label={t.bookmarks} size="sm" active={listing === 'bookmarks'} data-list-toggle onClick={() => setListing((l) => (l === 'bookmarks' ? undefined : 'bookmarks'))}>
-              <BookMarked size={14} />
-            </IconButton>
-            <IconButton label={t.history} size="sm" active={listing === 'history'} data-list-toggle onClick={() => setListing((l) => (l === 'history' ? undefined : 'history'))}>
-              <History size={14} />
-            </IconButton>
             {offered.length > 0 && <Offered id={`${thread}-offered`} items={offered} pick={pick} onPick={setPick} onOpen={go} />}
+          </form>
+          <div className="relative">
             {listing === 'bookmarks' && (
               <Bookmarks
                 onOpen={(url) => {
@@ -246,14 +260,14 @@ export function BrowserPanel({ thread }: { thread: string }) {
                 onClose={() => setListing(undefined)}
               />
             )}
-          </form>
+          </div>
         </>
       }
     >
       {/* Above the page's view, which covers the area below. */}
-      {saved && <DownloadNotice download={saved} onDismiss={() => setSaved(undefined)} />}
       {question && (
         <PermissionNotice
+          key={question.id}
           question={question}
           onAnswer={(allow) => {
             setQuestions((all) => all.slice(1))
@@ -261,6 +275,7 @@ export function BrowserPanel({ thread }: { thread: string }) {
           }}
         />
       )}
+      {saved && <DownloadNotice download={saved} onDismiss={() => setSaved(undefined)} />}
       <div ref={area} className={cn('relative min-h-0 flex-1', CLEAR_OF_EDGE)}>
         {!open && (
           <div className="flex h-full flex-col items-center justify-center gap-2 px-8 text-center">
@@ -281,20 +296,18 @@ function PermissionNotice({ question, onAnswer }: { question: BrowserPermission;
   const t = useT().conversation.browser
   const what = t.permissionNames[question.permission] ?? question.permission
   return (
-    <div role="alertdialog" aria-label={t.permissionAsk(question.host, what)} className="flex shrink-0 items-center gap-2 border-b border-line bg-raised py-1.5 pr-1 pl-3 text-small">
-      <ShieldAlert size={14} className="shrink-0 text-fg-subtle" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <p className="truncate" title={t.permissionAsk(question.host, what)}>
-          {t.permissionAsk(question.host, what)}
-        </p>
-        <p className="truncate text-fg-subtle">{question.keep ? t.permissionRemember(question.host) : t.permissionEachTime}</p>
+    <div role="alertdialog" aria-label={t.permissionAsk(question.host, what)} className="max-h-[50vh] shrink-0 overflow-y-auto border-b border-line bg-surface px-4 py-3">
+      <div className="flex items-start gap-2">
+        <ShieldAlert size={16} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="text-ui font-semibold [overflow-wrap:anywhere]">{t.permissionAsk(question.host, what)}</p>
+          <p className="mt-1 text-small text-fg-muted">{question.keep ? t.permissionRemember : t.permissionEachTime}</p>
+        </div>
       </div>
-      <Button size="sm" variant="ghost" onClick={() => onAnswer(false)}>
-        {t.permissionDeny}
-      </Button>
-      <Button size="sm" onClick={() => onAnswer(true)}>
-        {t.permissionAllow}
-      </Button>
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        <Button size="sm" className="h-7 bg-canvas" onClick={() => onAnswer(false)}>{t.permissionDeny}</Button>
+        <Button size="sm" className="h-7 bg-canvas" onClick={() => onAnswer(true)}>{t.permissionAllow}</Button>
+      </div>
     </div>
   )
 }
@@ -305,13 +318,14 @@ function DownloadNotice({ download, onDismiss }: { download: BrowserDownload; on
   const t = useT().conversation.browser
   const { path } = download
   return (
-    <div role="status" className="flex shrink-0 items-center gap-2 border-b border-line bg-raised py-1.5 pr-1 pl-3 text-small">
+    <div role="status" className="flex shrink-0 items-center gap-2 border-b border-line bg-raised py-2 pr-2 pl-4 text-small">
       {path ? (
         <>
           <Download size={14} className="shrink-0 text-fg-subtle" aria-hidden />
-          <span className="selectable min-w-0 flex-1 truncate" title={path}>
-            {t.saved(path)}
-          </span>
+          <div className="selectable min-w-0 flex-1" title={t.saved(path)}>
+            <p className="truncate font-medium">{path.split('/').pop()}</p>
+            <p className="truncate text-fg-muted">{path.slice(0, path.lastIndexOf('/') + 1)}</p>
+          </div>
           <Button size="sm" variant="ghost" onClick={() => void desktop.revealFile(path)}>
             {t.showInFinder}
           </Button>
@@ -319,7 +333,7 @@ function DownloadNotice({ download, onDismiss }: { download: BrowserDownload; on
       ) : (
         <>
           <CircleAlert size={14} className="shrink-0 text-danger" aria-hidden />
-          <span className="min-w-0 flex-1 truncate" title={download.name}>
+          <span className="min-w-0 flex-1 truncate text-danger" title={t.downloadFailed(download.name)}>
             {t.downloadFailed(download.name)}
           </span>
         </>
@@ -334,12 +348,24 @@ function DownloadNotice({ download, onDismiss }: { download: BrowserDownload; on
 /** A tab: its title, which shows it, and a button that closes it. */
 function Tab({ tab, active, thread }: { tab: BrowserTab; active: boolean; thread: string }) {
   const t = useT().conversation.browser
+  const ref = useRef<HTMLDivElement>(null)
+  // The agent can switch tabs too. Keep the selected page in view on resize.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!active || !el?.parentElement) return
+    const reveal = () => el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const observer = new ResizeObserver(reveal)
+    observer.observe(el.parentElement)
+    reveal()
+    return () => observer.disconnect()
+  }, [active])
   const title = tab.title || tab.url || t.untitled
   return (
     <div
+      ref={ref}
       className={cn(
-        'group flex h-8 max-w-44 min-w-24 shrink-0 items-center gap-1 rounded-lg pr-1 pl-3 text-small transition-colors duration-100 ease-standard',
-        active ? 'bg-hover text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg',
+        'group flex h-8 max-w-44 min-w-24 flex-1 items-center gap-1 rounded-lg pr-1 pl-2 text-small transition-colors duration-100 ease-standard',
+        active ? 'min-w-32 bg-selected font-semibold text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg',
       )}
     >
       <button
@@ -347,7 +373,18 @@ function Tab({ tab, active, thread }: { tab: BrowserTab; active: boolean; thread
         role="tab"
         aria-selected={active}
         title={tab.url || title}
-        className="min-w-0 flex-1 truncate text-left outline-none"
+        onKeyDown={(e) => {
+          if (e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
+          const tabs = e.currentTarget.closest('[role=tablist]')?.querySelectorAll<HTMLButtonElement>('[role=tab]')
+          if (!tabs?.length) return
+          const index = Array.from(tabs).indexOf(e.currentTarget)
+          const target = e.key === 'ArrowRight' ? index + 1 : index - 1
+          e.preventDefault()
+          const next = tabs[(target + tabs.length) % tabs.length]
+          next?.focus()
+          next?.click()
+        }}
+        className="h-7 min-w-0 flex-1 truncate rounded text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus focus-visible:outline-none"
         onClick={() => void desktop.browser.selectTab(thread, tab.id)}
       >
         {title}
@@ -355,7 +392,7 @@ function Tab({ tab, active, thread }: { tab: BrowserTab; active: boolean; thread
       <IconButton
         label={t.closeTab(title)}
         size="sm"
-        className={cn('size-5 shrink-0', !active && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
+        className={cn('shrink-0', !active && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
         onClick={() => void desktop.browser.closeTab(thread, tab.id)}
       >
         <X size={12} />

@@ -342,6 +342,18 @@ code,
 /* ── Crafted Dusk glass stage & living mascot motion ─────────────────────── */
 
 .dusk-stage {
+  /* Startup stays in twilight even when the window uses the light theme. */
+  --ol-fg: #f6f2ea;
+  --ol-fg-muted: #c7c0d8;
+  --ol-ink: #f6f2ea;
+  --ol-ink-fg: #181526;
+  --ol-surface: rgb(255 255 255 / 0.06);
+  --ol-hover: rgb(255 255 255 / 0.12);
+  --ol-line: rgb(255 255 255 / 0.14);
+  --ol-focus: #e7c3b2;
+  --ol-danger: #ffb5b5;
+  --ol-danger-soft: #3a2029;
+  --opal-track: var(--ol-line);
   position: relative;
   overflow: hidden;
   background:
@@ -349,6 +361,11 @@ code,
     radial-gradient(50% 42% at 78% 82%, rgb(231 195 178 / 0.14), transparent 72%),
     radial-gradient(48% 38% at 18% 76%, rgb(90 79 148 / 0.22), transparent 70%),
     linear-gradient(180deg, #141222 0%, #191729 52%, #13111f 100%);
+}
+
+.dusk-stage button:focus-visible {
+  outline: 2px solid var(--ol-focus);
+  outline-offset: 2px;
 }
 
 .dusk-stage::before {
@@ -380,8 +397,8 @@ code,
 }
 
 .dusk-cta {
-  background: #f6f2ea;
-  color: #181526;
+  background: var(--ol-ink);
+  color: var(--ol-ink-fg);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.9),
     0 8px 22px -6px rgb(0 0 0 / 0.45);

@@ -31,7 +31,8 @@ export function ThreadIndicator({ thread, fallback }: { thread: ThreadRow; fallb
   }, [id, repliedAt, status, known, connected])
 
   if (needsUser(status)) {
-    return <span aria-label={s.waiting} className="shrink-0 rounded-full bg-accent px-2 text-caption leading-5 font-semibold text-accent-fg">{s.yours}</span>
+    const label = status === 'waitingOnApproval' ? s.approvalNeeded : s.answerNeeded
+    return <span className="shrink-0 rounded-full bg-accent px-2 text-caption leading-5 font-semibold text-accent-fg">{label}</span>
   }
   if (isWorking(status)) {
     return (

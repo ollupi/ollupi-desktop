@@ -3,6 +3,9 @@ import type { Messages } from '../i18n'
 
 export type PermissionMode = Exclude<ApprovalPolicy, 'never'>
 
+/** Preview only. Inheriting sends no explicit policy. */
+export const defaultPermissionMode: PermissionMode = 'on-request'
+
 // Old settings may arrive from a cached workspace or a previous server.
 export function permissionMode(value: ApprovalPolicy | undefined): PermissionMode | undefined {
   return value === 'never' ? 'full-access' : value

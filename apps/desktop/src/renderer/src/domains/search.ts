@@ -26,6 +26,7 @@ export const searchDomain: Domain = {
 
 export type SearchState =
   | { status: 'idle' }
+  | { status: 'failed' }
   | { status: 'searching'; last: SearchResult | undefined }
   | { status: 'found'; result: SearchResult }
   /** ollupi bounds what one query may cost: its length and its words,
@@ -63,7 +64,7 @@ export function useSearch(query: string, workspaceId: string, version = 0): Sear
             throw err
           }
         },
-      ).then((next) => current && setState(next ?? { status: 'idle' }))
+      ).then((next) => current && setState(next ?? { status: 'failed' }))
     }, PAUSE_MS)
     return () => {
       current = false

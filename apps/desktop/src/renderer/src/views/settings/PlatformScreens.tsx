@@ -5,6 +5,7 @@
 import { Button } from '@ollupi/ui'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { useConnection } from '../../gateway/connection'
 import { useCatalog } from '../../domains/catalog'
 import { useT } from '../../i18n'
 import { Page } from '../common/Page'
@@ -15,9 +16,10 @@ export function ModelsScreen() {
   const m = useT()
   const t = m.settings.screen.sections.models
   const [editing, setEditing] = useState<Editing>()
+  const connected = useConnection((s) => s.gateway === 'connected')
   const canAdd = useCatalog((s) => s.operator === true && !!s.list?.length)
   const add = canAdd && (
-    <Button variant="primary" icon={<Plus size={14} />} onClick={() => setEditing({ kind: 'provider' })}>
+    <Button disabled={!connected} variant="primary" icon={<Plus size={14} />} onClick={() => setEditing({ kind: 'provider' })}>
       {m.settings.models.addProvider}
     </Button>
   )

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EnvironmentRow } from '@ollupi/protocol'
 vi.mock('../platform/desktop', () => ({ desktop: {} }))
 
-import { defaultEnvironment, environmentsDomain, listedEnvironments, providerName, useEnvironments } from './environments'
+import { defaultEnvironment, environmentsDomain, knownUsedEnvironments, listedEnvironments, providerName, useEnvironments } from './environments'
 
 const env = (id: string, name: string, provider: string, createdAt: string): EnvironmentRow => ({
   id,
@@ -84,5 +84,21 @@ describe('environments', () => {
     changed('e2', box, 5)
     changed('e1', null, 3)
     expect(useEnvironments.getState().list.map((e) => e.name)).toEqual(['Mac Sandbox', 'Build box 2'])
+  })
+})
+
+describe('known environment usage', () => {
+  const workspaces = [
+    { id: 'a', kind: 'project', environmentId: 'local' },
+    { id: 'b', kind: 'scratch', environmentId: 'remote' },
+  ] as const
+
+  it('keeps project homes and checkouts, without pinning an empty scratch workspace', () => {
+    expect(knownUsedEnvironments(workspaces, [{ workspaceId: 'a', environmentId: 'cloud' }])).toEqual(new Set(['local', 'cloud']))
+  })
+
+  it('resolves older threads from the workspace and respects explicit environments', () => {
+    expect(knownUsedEnvironments(workspaces, [{ workspaceId: 'b' }])).toEqual(new Set(['local', 'remote']))
+    expect(knownUsedEnvironments([], [{ workspaceId: 'unknown', environmentId: 'cloud' }])).toEqual(new Set(['cloud']))
   })
 })

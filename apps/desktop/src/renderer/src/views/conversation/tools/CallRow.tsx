@@ -3,13 +3,13 @@
 
 import { formatValue, parseArguments, waitsForAnswer, waitsForApproval } from '@ollupi/core'
 import type { ApprovalRequestParams, ItemRow } from '@ollupi/protocol'
-import { Badge, cn, ProcessRow } from '@ollupi/ui'
-import { Ban, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { Badge, Block, cn, Details, ProcessRow } from '@ollupi/ui'
+import { Ban, Plug, ShieldCheck, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { usePendingRequest, type PendingRequest } from '../../../domains/requests'
 import { useT, type Messages } from '../../../i18n'
 import { duration } from '../../../i18n/format'
-import { CodeBlock } from '../../common/CodeBlock'
+import { CodeBlock, CopyButton } from '../../common/CodeBlock'
 import { ApprovalCard } from '../../requests/ApprovalCard'
 import { QuestionsCard } from '../../requests/QuestionsCard'
 
@@ -130,23 +130,52 @@ export function RequestCard({ request }: { request: PendingRequest }) {
   return request.kind === 'approval' ? <ApprovalCard request={request} /> : <QuestionsCard request={request} />
 }
 
+/** Each part has an independent scroll area and copies the entire value,
+ * even when it wraps or extends below the fold. */
+export function ToolText({ label, text, failed }: { label: string; text: string; failed?: boolean }) {
+  const t = useT().conversation.tool
+  return (
+    <Block
+      className="gap-1 p-3"
+      label={<span className={cn('font-semibold', failed ? 'text-danger' : 'text-fg-muted')}>{label}</span>}
+      actions={<CopyButton text={text} label={t.copyPart(label)} />}
+    >
+      <pre className={cn('selectable max-h-80 overflow-auto font-mono text-small wrap-anywhere whitespace-pre-wrap', failed && 'text-danger')}>{text}</pre>
+    </Block>
+  )
+}
+
 export function ArgumentsAndResult({ item }: { item: ItemRow }) {
   // Arguments that are not valid JSON are shown as the model wrote them.
   const args = parseArguments(item)
   const shown = args === undefined ? item.arguments : JSON.stringify(args, null, 2)
   const output = formatValue(item.result?.output)
-  const m = useT()
+  const t = useT().conversation.tool
+  const params = shown && <ToolText label={t.arguments} text={shown} />
   return (
     <>
-      {shown && <CodeBlock code={shown} label={m.conversation.tool.arguments} />}
-      {output && <CodeBlock code={output} label={m.conversation.tool.result} />}
+      {(item.server || item.tool) && (
+        <div className="selectable flex flex-wrap items-center gap-x-2 text-small wrap-anywhere text-fg-muted">
+          {item.server && <><Plug size={14} aria-hidden /><span>{item.server}</span><span aria-hidden>/</span></>}
+          <span className="font-mono text-fg">{item.tool}</span>
+        </div>
+      )}
       {item.error && <ErrorText text={item.error} />}
+      {output ? <ToolText label={t.result} text={output} /> : item.status === 'completed' && !item.error && (
+        <p className="text-small text-fg-muted">{t.noResult}</p>
+      )}
+      {shown && (output || item.error) ? (
+        <Details className="my-0 text-small font-medium text-fg-muted" summary={t.arguments}>
+          {params}
+        </Details>
+      ) : params}
     </>
   )
 }
 
 export function ErrorText({ text }: { text: string }) {
-  return <div className="selectable text-small break-words whitespace-pre-wrap text-danger">{text}</div>
+  const t = useT().conversation.tool
+  return <ToolText label={t.error} text={text} failed />
 }
 
 /** An approval of any call: the tool's name and the arguments the model

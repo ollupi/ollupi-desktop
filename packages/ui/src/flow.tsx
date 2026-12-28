@@ -148,9 +148,9 @@ export function ActionCard({ tone, title, children, actions, status, className }
       className={cn('@container flex animate-enter flex-col gap-2.5 rounded-2xl px-4.5 py-4 motion-reduce:animate-fade', fields[tone], className)}
     >
       {/* The dot leads the question. The card itself is the prompt. */}
-      <h3 id={titleId} className="selectable flex items-center gap-2 text-title text-fg">
+      <h3 id={titleId} className="selectable flex items-baseline gap-2 text-title text-fg">
         <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dots[tone])} />
-        <span>{title}</span>
+        <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">{title}</span>
       </h3>
       {children}
       <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">

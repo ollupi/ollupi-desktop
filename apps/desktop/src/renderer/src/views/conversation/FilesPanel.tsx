@@ -8,16 +8,18 @@
 
 import type { FileEntryRow, WorkspaceRow } from '@ollupi/protocol'
 import { cn, IconButton, Loader } from '@ollupi/ui'
-import { ChevronRight, Code, Eye, File, Folder, RotateCw } from 'lucide-react'
+import { ArrowLeft, ChevronRight, ChevronsDownUp, Code, Eye, Folder, FolderOpen, RotateCw } from 'lucide-react'
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { parseTable, separatorOf } from '../../domains/csv'
 import { readFolder, readPreview, releasePreview, type FilePreview } from '../../domains/files'
 import { showFile, usePanelFile } from '../../domains/navigation'
+import { useConnection } from '../../gateway/connection'
 import { useLocale, useT } from '../../i18n'
 import { fileSize } from '../../i18n/format'
 import { ThreadWorkspace } from '../common/FileLink'
 import { Markdown } from '../common/Markdown'
 import { CodeBlock, CopyButton } from '../common/CodeBlock'
+import { FileIcon, FileName } from './FileLabel'
 import { SidePanel, usePanelWidths } from './SidePanel'
 
 export function FilesPanel({ workspace }: { workspace: WorkspaceRow }) {
@@ -30,19 +32,27 @@ export function FilesPanel({ workspace }: { workspace: WorkspaceRow }) {
   const setFile = (path: string | undefined) => showFile(workspace.id, path, environmentId)
   // Bumped by reload: every open folder and the open file read again.
   const [version, setVersion] = useState(0)
-  // A folder the tree scrolls to once its row is drawn, after the path led back to it.
+  const connected = useConnection((s) => s.gateway === 'connected')
+  useEffect(() => useConnection.subscribe((now, before) => {
+    if (now.gateway === 'connected' && before.gateway !== 'connected') setVersion((v) => v + 1)
+  }), [])
+  // A file or folder to focus after its ancestors finish loading.
   const [revealed, setRevealed] = useState<string>()
   // Markdown and tables show rendered until asked for their source, and stay so from file to file.
   const [source, setSource] = useState(false)
+  const collapse = () => {
+    setExpanded(new Set())
+    setRevealed(undefined)
+  }
   const toggle = (path: string) => setExpanded((s) => flip(s, path))
-  const reveal = (folder: string) => {
+  const reveal = (folder: string, target = folder) => {
     setExpanded((s) => {
       const next = new Set(s)
       const parts = folder ? folder.split('/') : []
       parts.forEach((_, i) => next.add(parts.slice(0, i + 1).join('/')))
       return next
     })
-    setRevealed(folder || undefined)
+    setRevealed(target || undefined)
     setFile(undefined)
   }
 
@@ -51,11 +61,19 @@ export function FilesPanel({ workspace }: { workspace: WorkspaceRow }) {
       panel="files"
       width="wide"
       title={workspace.name}
+      chrome={!connected ? <p role="status" className="px-5 pb-2 text-small text-fg-muted">{t.offline}</p> : undefined}
       closeLabel={t.close}
       actions={
-        <IconButton label={t.reload} size="sm" onClick={() => setVersion((v) => v + 1)}>
-          <RotateCw size={14} />
-        </IconButton>
+        <>
+          {!file && expanded.size > 0 && (
+            <IconButton label={t.collapse} size="sm" onClick={collapse}>
+              <ChevronsDownUp size={16} />
+            </IconButton>
+          )}
+          <IconButton label={t.reload} size="sm" disabled={!connected} onClick={() => setVersion((v) => v + 1)}>
+            <RotateCw size={14} />
+          </IconButton>
+        </>
       }
     >
       {file === undefined ? (
@@ -124,25 +142,36 @@ function Entries({
   onRevealed?(): void
 }) {
   const t = useT().conversation.files
-  const [entries, setEntries] = useState<FileEntryRow[]>()
+  const connected = useConnection((s) => s.gateway === 'connected')
+  const [entries, setEntries] = useState<FileEntryRow[] | null>()
   useEffect(() => {
     let live = true
-    void readFolder(workspaceId, path, environmentId).then((e) => live && e && setEntries(e))
+    if (useConnection.getState().gateway !== 'connected') return
+    void readFolder(workspaceId, path, environmentId).then((rows) => {
+      if (live) setEntries(rows ?? null)
+    })
     return () => {
       live = false
     }
   }, [workspaceId, environmentId, path, version])
 
-  if (!entries) {
-    return depth === 0 ? (
-      <div className="flex justify-center py-8">
-        <Loader label={t.loadingFolder} />
+  const indent = Math.min(depth * 16, 80)
+  if (!entries?.length) {
+    if (entries === undefined && !connected) return null
+    return (
+      <div role="status" style={{ paddingLeft: 4 + indent }} className={cn('flex min-h-8 items-center text-small', entries === null ? 'text-danger' : 'text-fg-muted')}>
+        {entries === undefined ? <Loader label={t.loadingFolder} /> : entries === null ? t.unavailableFolder : t.empty}
       </div>
-    ) : null
+    )
   }
-  if (depth === 0 && entries.length === 0) return <p className="text-small text-fg-subtle">{t.empty}</p>
   return (
-    <ul role={depth === 0 ? 'tree' : 'group'} className="flex flex-col">
+    <ul
+      role={depth === 0 ? 'tree' : 'group'}
+      aria-label={depth === 0 ? t.title : undefined}
+      className={cn('relative flex flex-col', depth > 0 && depth <= 5 && 'before:pointer-events-none before:absolute before:inset-y-0 before:left-(--branch) before:border-l before:border-line')}
+      style={{ '--branch': `${indent + 12}px` } as CSSProperties}
+      onKeyDown={depth === 0 ? navigateTree : undefined}
+    >
       {entries.map((e) => {
         const p = join(path, e.name)
         const open = e.kind === 'folder' && expanded.has(p)
@@ -162,17 +191,31 @@ function Entries({
                   : undefined
               }
               onClick={() => (e.kind === 'folder' ? onToggle(p) : onOpen(p))}
-              // Each level indents by the chevron's width, so names line up under their folder's.
-              style={{ paddingLeft: 4 + depth * 16 }}
-              className="flex h-8 w-full items-center gap-1 rounded-lg pr-3 text-left text-ui text-fg transition-colors duration-100 ease-standard hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
+              style={{ paddingLeft: 4 + indent }}
+              className={cn(
+                'flex h-8 w-full items-center gap-1 rounded-lg pr-2 text-left text-ui text-fg transition-colors duration-100 ease-standard hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none',
+                open && 'font-semibold',
+                e.kind === 'file' && 'focus:bg-selected',
+              )}
             >
               <ChevronRight
                 size={14}
                 aria-hidden
                 className={cn('shrink-0 text-fg-subtle transition duration-160 ease-standard', e.kind === 'file' && 'invisible', open && 'rotate-90')}
               />
-              {e.kind === 'folder' ? <Folder size={14} className="shrink-0 text-fg-muted" /> : <File size={14} className="shrink-0 text-fg-subtle" />}
-              <span className="ml-1 truncate">{e.name}</span>
+              <span className="flex min-w-0 items-center gap-2">
+                {e.kind === 'folder' ? (
+                  <>
+                    {open ? <FolderOpen size={16} aria-hidden className="shrink-0 text-ink" /> : <Folder size={16} aria-hidden className="shrink-0 text-fg-muted" />}
+                    <span className="truncate">{e.name}</span>
+                  </>
+                ) : (
+                  <>
+                    <FileIcon name={e.name} />
+                    <FileName name={e.name} />
+                  </>
+                )}
+              </span>
             </button>
             {open && (
               <Entries
@@ -192,6 +235,24 @@ function Entries({
       })}
     </ul>
   )
+}
+
+function navigateTree(event: React.KeyboardEvent<HTMLUListElement>) {
+  const button = event.target
+  if (!(button instanceof HTMLButtonElement) || !event.key.startsWith('Arrow') || event.altKey || event.metaKey || event.ctrlKey) return
+  event.preventDefault()
+  const item = button.parentElement!
+  const expanded = item.getAttribute('aria-expanded')
+  if (event.key === 'ArrowLeft') {
+    if (expanded === 'true') button.click()
+    else item.parentElement?.closest('[role=treeitem]')?.querySelector('button')?.focus()
+  } else if (event.key === 'ArrowRight') {
+    if (expanded === 'false') button.click()
+    else item.querySelector<HTMLButtonElement>('[role=group] button')?.focus()
+  } else {
+    const rows = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=treeitem] > button')]
+    rows[rows.indexOf(button) + (event.key === 'ArrowDown' ? 1 : -1)]?.focus()
+  }
 }
 
 /** Shiki's language for a file: its extension, or a name like Dockerfile. */
@@ -225,7 +286,7 @@ function Preview({
   source: boolean
   onSource(source: boolean): void
   onOpen(path: string): void
-  onReveal(folder: string): void
+  onReveal(folder: string, target?: string): void
 }) {
   const t = useT().conversation.files
   const locale = useLocale((s) => s.locale)
@@ -250,23 +311,39 @@ function Preview({
   const rendered = renders && !source
   const inFile = useMemo(() => ({ workspaceId, environmentId, rootPath, path, version }), [workspaceId, environmentId, rootPath, path, version])
 
+  const filename = path.slice(path.lastIndexOf('/') + 1)
+  const folder = path.split('/').slice(0, -1).join('/')
   return (
-    <div className="flex min-h-full flex-col gap-3">
-      <div className="flex items-start gap-1">
-        <Crumbs workspaceId={workspaceId} environmentId={environmentId} name={name} path={path} version={version} onOpen={onOpen} onReveal={onReveal} />
-        {renders && (
-          <IconButton label={rendered ? t.showSource : t.showRendered} size="sm" onClick={() => onSource(rendered)}>
-            {rendered ? <Code size={14} /> : <Eye size={14} />}
+    <div className="flex min-h-full flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-1">
+          <IconButton label={t.showInList} size="sm" onClick={() => onReveal(folder, path)}>
+            <ArrowLeft size={16} />
           </IconButton>
-        )}
-        <CopyButton text={rootPath ? `${rootPath}/${path}` : path} label={t.copyPath} />
+          <Crumbs workspaceId={workspaceId} environmentId={environmentId} name={name} path={path} version={version} onOpen={onOpen} onReveal={onReveal} />
+        </div>
+        <div className="flex items-center gap-1 pl-1">
+          <FileIcon name={filename} size={20} />
+          <div className="ml-1 min-w-0 flex-1">
+            <h3 className="selectable text-ui font-semibold break-all">{filename}</h3>
+            {file && <p className="text-small text-fg-muted tabular-nums">{fileSize(locale, file.size)}</p>}
+          </div>
+          {renders && (
+            <IconButton label={rendered ? t.showSource : t.showRendered} size="sm" onClick={() => onSource(rendered)}>
+              {rendered ? <Code size={16} /> : <Eye size={16} />}
+            </IconButton>
+          )}
+          <CopyButton text={rootPath ? `${rootPath}/${path}` : path} label={t.copyPath} />
+        </div>
       </div>
       {file === null ? (
-        <p className="text-small text-fg-muted">{t.unavailableFile}</p>
+        <p className="text-small text-danger">{t.unavailableFile}</p>
       ) : file === undefined ? (
         <div className="flex justify-center py-8">
           <Loader label={t.loadingFile} />
         </div>
+      ) : file.kind === 'text' && file.size === 0 ? (
+        <p className="text-small text-fg-muted">{t.emptyFile}</p>
       ) : file.kind === 'text' ? (
         <>
           {!rendered ? (
@@ -341,8 +418,7 @@ function Pdf({ data, title }: { data: Uint8Array<ArrayBuffer>; title: string }) 
   ) : null
 }
 
-/** The open file's path from the workspace down: a folder for each step,
- * then the file's own name, selectable to copy. */
+/** The folders leading to the open file, starting with the workspace. */
 function Crumbs({
   workspaceId,
   environmentId,
@@ -361,22 +437,16 @@ function Crumbs({
   onReveal(folder: string): void
 }) {
   const t = useT().conversation.files
-  const parts = path.split('/')
-  const file = parts.pop()!
+  const parts = path.split('/').slice(0, -1)
   const folders = ['', ...parts.map((_, i) => parts.slice(0, i + 1).join('/'))]
   return (
-    <nav aria-label={t.path} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-0.5 font-mono text-small">
+    <nav aria-label={t.path} className="flex min-w-0 flex-1 flex-wrap items-center text-small">
       {folders.map((folder, i) => (
         <Fragment key={folder}>
           <FolderCrumb workspaceId={workspaceId} environmentId={environmentId} folder={folder} label={i === 0 ? name : parts[i - 1]!} version={version} onOpen={onOpen} onReveal={onReveal} />
-          <span aria-hidden className="text-fg-subtle">
-            /
-          </span>
+          {i < folders.length - 1 && <ChevronRight size={12} aria-hidden className="text-fg-subtle" />}
         </Fragment>
       ))}
-      <span aria-current="page" className="selectable min-w-0 px-1 leading-6 break-all text-fg">
-        {file}
-      </span>
     </nav>
   )
 }

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ollupi UI 精修"
+  short_description: "精修 Ollupi 界面，检查真实任务、状态层次与布局并生成前后对比图"
+  default_prompt: "使用 $ollupi-ui-polish 精修目标界面，保留同场景前后截图并验证交互。"

@@ -6,9 +6,9 @@ import type { WorkspaceRow } from '@ollupi/protocol'
 import { activeTurn, groupByTurn, latestPlan, layoutTurn, queuedTurns, summarizeProcess, turnActive, turnMessages, turnStartedAt, type Timeline, type TurnGroup, type TurnPart } from '@ollupi/core'
 import type { ItemRow, TurnRow } from '@ollupi/protocol'
 import { Button, Callout, EmptyState } from '@ollupi/ui'
-import { CalendarClock, Clock, RotateCcw, Square } from 'lucide-react'
+import { CalendarClock, Clock, Play, RotateCcw, Square } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { loadOlder, retryTurn } from '../../domains/conversation'
+import { loadOlder, retryTurn, sendMessage } from '../../domains/conversation'
 import { useCron } from '../../domains/cron'
 import { focusItem, useNavigation } from '../../domains/navigation'
 import { useT } from '../../i18n'
@@ -23,6 +23,7 @@ import { Process } from './Process'
 import { ResultFiles } from './ResultFiles'
 import { Wolf } from '../common/wolf/Wolf'
 import { MessageTime } from './items/MessageTime'
+import { continuationReason } from './continuation'
 import { CurrentTimeline } from './CurrentTimeline'
 
 export function TimelineView({ timeline, workspace, activity }: { activity?: Activity; timeline: Timeline; workspace?: WorkspaceRow }) {
@@ -40,6 +41,9 @@ export function TimelineView({ timeline, workspace, activity }: { activity?: Act
   }, [timeline])
   // Only the latest message can be taken back to edit; a queued one is later.
   const latest = queued.length ? undefined : timeline.items.findLast((i) => i.type === 'userMessage')?.id
+  const actionable = !timeline.thread.archivedAt && !timeline.thread.parentThreadId && !activeTurn(timeline) && !queued.length
+    ? timeline.turns.at(-1)?.id
+    : undefined
   const jobNames = useJobNames()
   const m = useT()
   useFocusedItem(timeline)
@@ -54,8 +58,8 @@ export function TimelineView({ timeline, workspace, activity }: { activity?: Act
             {m.conversation.timeline.emptyHint}
           </EmptyState>
         )}
-        {groups.map((g, i) => (
-          <TurnSection activity={g.turn.status === 'inProgress' ? activity : undefined} key={g.turn.id} group={g} startedAt={turnStartedAt(timeline, g.turn)} jobName={jobNames(g.turn)} latest={latest} last={i === groups.length - 1 && queued.length === 0 && !timeline.thread.archivedAt && !timeline.thread.parentThreadId} />
+        {groups.map((g) => (
+          <TurnSection activity={g.turn.status === 'inProgress' ? activity : undefined} key={g.turn.id} group={g} startedAt={turnStartedAt(timeline, g.turn)} jobName={jobNames(g.turn)} latest={latest} last={g.turn.id === actionable} />
         ))}
         {queued.map((t) => (
           <QueuedTurn key={t.id} turn={t} messages={turnMessages(timeline, t.id)} jobName={jobNames(t)} />
@@ -151,7 +155,8 @@ function TurnSection({ group, startedAt, jobName, latest, last, activity }: { ac
           </div>
         )
       })}
-      <TurnOutcome turn={turn} startedAt={startedAt} messages={turnMessages(group, turn.id)} retry={last} copy={answer ? <CopyButton text={answer} label={m.conversation.timeline.copyAnswer} /> : null} />
+      {!answered && turn.status === 'completed' && <ResultFiles paths={changed} />}
+      <TurnOutcome group={group} startedAt={startedAt} last={last} copy={answer ? <CopyButton text={answer} label={m.conversation.timeline.copyAnswer} /> : null} />
     </section>
   )
 }
@@ -173,10 +178,11 @@ function ScheduledBy({ name }: { name: string }) {
   )
 }
 
-/** How the turn ended, led by the copy button for its answer when it has one.
- * The thread's last turn, when it failed, can be sent again. */
-function TurnOutcome({ turn, startedAt, messages, copy, retry }: { turn: TurnRow; startedAt: string | undefined; messages: ItemRow[]; copy: ReactNode; retry: boolean }) {
+function TurnOutcome({ group, startedAt, copy, last }: { group: TurnGroup; startedAt: string | undefined; copy: ReactNode; last: boolean }) {
+  const { turn, items } = group
   const m = useT()
+  const reason = continuationReason(turn, items)
+  const actions = last && reason && <TurnActions group={group} />
   // The 24px button keeps to the line's height and its icon to the column's edge.
   const lead = copy && <span className="-my-1 -ml-1.5 flex">{copy}</span>
   // When the turn ended leads its line, shown always; the rest waits for a pointer.
@@ -190,20 +196,27 @@ function TurnOutcome({ turn, startedAt, messages, copy, retry }: { turn: TurnRow
             {lead}
           </div>
           <Callout tone="danger">
-            <div className="flex items-start gap-3">
-              <span className="selectable min-w-0 flex-1">{turn.error || m.conversation.timeline.failed}</span>
-              {retry && <RetryButton turn={turn} messages={messages} />}
-            </div>
+            {reason === 'emptySummary' ? (
+              <>
+                <p>{m.conversation.timeline.emptySummary}</p>
+                <details className="mt-1 text-small text-fg-muted">
+                  <summary className="cursor-pointer">{m.conversation.timeline.details}</summary>
+                  <p className="selectable mt-1">{turn.error}</p>
+                </details>
+              </>
+            ) : <p className="selectable">{turn.error || m.conversation.timeline.failed}</p>}
+            {actions && <div className="mt-2">{actions}</div>}
           </Callout>
         </>
       )
     case 'interrupted':
       return (
-        <div className="flex items-center gap-1.5 text-small text-fg-subtle">
+        <div className="flex flex-wrap items-center gap-1.5 text-small text-fg-subtle">
           {at}
           {at && <span aria-hidden>·</span>}
           {lead}
           <Square size={10} fill="currentColor" aria-hidden /> {m.conversation.timeline.stopped(turn.error)}
+          {actions}
         </div>
       )
     case 'completed': {
@@ -212,13 +225,21 @@ function TurnOutcome({ turn, startedAt, messages, copy, retry }: { turn: TurnRow
       // Which model, how long, how much: one step further, shown while the
       // turn is pointed at or focused (PRODUCT.md, principle 0).
       return (
-        <div className="flex items-center gap-1.5 text-small text-fg-subtle tabular-nums">
-          {at}
-          <span className="flex items-center gap-1.5 opacity-0 transition-opacity duration-160 ease-standard group-focus-within/turn:opacity-100 group-hover/turn:opacity-100">
-            {lead}
-            {facts.length > 0 && <span>{facts.join(' · ')}</span>}
-          </span>
-        </div>
+        <>
+          <div className="flex items-center gap-1.5 text-small text-fg-subtle tabular-nums">
+            {at}
+            <span className="flex min-w-0 items-center gap-1.5 opacity-0 transition-opacity duration-160 ease-standard group-focus-within/turn:opacity-100 group-hover/turn:opacity-100">
+              {lead}
+              {facts.length > 0 && <span className="truncate" title={facts.join(' · ')}>{facts.join(' · ')}</span>}
+            </span>
+          </div>
+          {reason === 'limit' && (
+            <div className="flex flex-wrap items-center gap-2 text-ui text-fg-muted">
+              {m.conversation.timeline.callLimit}
+              {actions}
+            </div>
+          )}
+        </>
       )
     }
     case 'queued':
@@ -227,22 +248,32 @@ function TurnOutcome({ turn, startedAt, messages, copy, retry }: { turn: TurnRow
   }
 }
 
-function RetryButton({ turn, messages }: { turn: TurnRow; messages: ItemRow[] }) {
-  const [sending, setSending] = useState(false)
-  const m = useT()
+function TurnActions({ group }: { group: TurnGroup }) {
+  const { turn } = group
+  const [sending, setSending] = useState<'continue' | 'retry'>()
+  const t = useT().conversation.timeline
+  const messages = turnMessages(group, turn.id)
+  // Continuing works even if the original request is on an older page.
+  // Retry replays the original inputs, including their attachments.
+  function submit(action: 'continue' | 'retry') {
+    if (sending) return
+    setSending(action)
+    const sent = action === 'continue'
+      ? sendMessage(turn.threadId, { text: t.continueMessage, files: [] }, 'queue')
+      : retryTurn(turn.threadId, messages)
+    void sent.then(ok => { if (!ok) setSending(undefined) })
+  }
   return (
-    <Button
-      size="sm"
-      icon={<RotateCcw size={14} />}
-      loading={sending}
-      className="-my-0.5"
-      onClick={() => {
-        setSending(true)
-        void retryTurn(turn.threadId, messages).finally(() => setSending(false))
-      }}
-    >
-      {m.conversation.timeline.retry}
-    </Button>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button size="sm" variant="primary" icon={<Play size={12} />} disabled={!!sending} loading={sending === 'continue'} onClick={() => submit('continue')}>
+        {t.continueTask}
+      </Button>
+      {turn.status === 'failed' && messages.length > 0 && (
+        <Button size="sm" variant="ghost" icon={<RotateCcw size={14} />} disabled={!!sending} loading={sending === 'retry'} onClick={() => submit('retry')}>
+          {t.retry}
+        </Button>
+      )}
+    </div>
   )
 }
 

@@ -3,6 +3,7 @@
 import { callOf, groupReads, summarizeProcess, type ProcessSummary } from '@ollupi/core'
 import type { ItemRow } from '@ollupi/protocol'
 import { ProcessRow, useTooltip } from '@ollupi/ui'
+import { ChevronRight } from 'lucide-react'
 import { useId, useLayoutEffect, useMemo, useState } from 'react'
 import { useWaitingItems } from '../../domains/requests'
 import { useNavigation } from '../../domains/navigation'
@@ -82,12 +83,14 @@ function LiveProcess({ activity, open, onToggle, children }: {
         aria-controls={children && open ? id : undefined}
         aria-disabled={!children}
         onClick={children ? onToggle : undefined}
-        className="flex h-14 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-focus"
+        className="flex h-14 max-w-full items-center gap-2 rounded-lg text-ui text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
         {...tip.trigger}
       >
-        <span aria-hidden>
+        <span className="shrink-0" aria-hidden>
           <TravelingWolf pose="play" symbol={activity.symbol} size={72} trackCursor={false} />
         </span>
+        <span className="min-w-0 truncate">{activity.label}</span>
+        {children && <ChevronRight size={14} className={open ? 'shrink-0 rotate-90' : 'shrink-0'} aria-hidden />}
       </button>
       {tip.tooltip}
       <span role="status" className="sr-only">{activity.label}</span>

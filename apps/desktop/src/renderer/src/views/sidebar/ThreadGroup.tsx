@@ -45,7 +45,7 @@ export function ThreadGroup({ workspace, threads }: { workspace: WorkspaceRow; t
 
   return (
     <section data-current={selected || undefined} className={cn('workspace-group mt-1 rounded-2xl p-0.5', scratch ? 'bg-surface' : area)}>
-      <div data-waiting={waiting || undefined} className="workspace-header group flex h-8 items-center pr-0.5 pl-1.5">
+      <div data-waiting={waiting || undefined} className="workspace-header group flex h-9 items-center pr-0.5 pl-1.5">
         <button
           type="button"
           onClick={() => setOpen(!open)}
@@ -59,7 +59,7 @@ export function ThreadGroup({ workspace, threads }: { workspace: WorkspaceRow; t
           <ChevronRight
             size={12}
             aria-hidden
-            className={cn('mx-2 shrink-0 text-fg-muted opacity-0 transition duration-160 ease-standard group-hover:opacity-100 group-focus-within:opacity-100', open && 'rotate-90')}
+            className={cn('mx-2 shrink-0 text-fg-muted transition-transform duration-160 ease-standard', open && 'rotate-90')}
           />
         </button>
         {!scratch && rootTip.tooltip}
@@ -134,8 +134,8 @@ function ThreadEntry({ thread }: { thread: ThreadRow }) {
   }
   if (renaming) {
     return (
-      <li className="flex h-9 items-center px-1">
-        <TitleInput initial={thread.title} label={s.renameThread} className="h-7 w-full px-2 text-ui" onSave={(t) => renameThread(thread.id, t)} onDone={() => setRenaming(false)} />
+      <li className="flex h-9 items-center px-0.5">
+        <TitleInput initial={thread.title} label={s.renameThread} className="h-7 w-full px-1 text-ui" onSave={(t) => renameThread(thread.id, t)} onDone={() => setRenaming(false)} />
       </li>
     )
   }
@@ -151,12 +151,12 @@ function ThreadEntry({ thread }: { thread: ThreadRow }) {
           void menu()
         }}
         className={cn(
-          'thread-row flex h-8 w-full items-center gap-1.5 rounded-lg px-2 text-left text-ui text-fg transition-colors duration-100 ease-standard',
+          'thread-row flex h-9 w-full items-center gap-2 rounded-lg px-1.5 text-left text-ui text-fg transition-colors duration-100 ease-standard',
           'focus-visible:inset-ring-3 focus-visible:inset-ring-focus focus-visible:outline-none',
           active ? 'bg-canvas font-semibold shadow-sm' : fresh ? 'font-semibold hover:bg-canvas/50' : 'font-medium hover:bg-canvas/50',
         )}
       >
-        <span className="min-w-0 flex-1 truncate">{title}</span>
+        <span className="min-w-0 flex-1 truncate" title={title}>{title}</span>
         {!(active && marked) && (
           <ThreadIndicator
             thread={thread}
