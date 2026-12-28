@@ -310,10 +310,6 @@ export const en = {
         label: 'Default',
         hint: 'Reading, editing project files and running commands within their limits run on their own. Fetching web pages, clicking or typing in the browser, external tools that change things, and commands that need full access ask you first.',
       },
-      never: {
-        label: 'Auto-approve',
-        hint: 'Commands start in the sandbox and can request full access without asking you. Ask and deny rules still apply.',
-      },
       fullAccess: {
         label: 'Full access',
         hint: 'On supported hosts, commands run immediately with access to files, credentials and the network. Only use this for trusted work. Ask and deny rules still apply.',
@@ -647,7 +643,6 @@ export const zh: typeof en = {
     policies: {
       untrusted: { label: '只读优先', hint: '只有读取文件会直接执行；改文件、运行命令、联网，都先问你。' },
       onRequest: { label: '默认', hint: '读取文件、修改项目里的文件、在限制内运行命令，会直接执行；抓取网页、在浏览器里点击或输入、会改动东西的外部工具、需要完全访问的命令，先问你。' },
-      never: { label: '自动审批', hint: '命令先在沙箱内运行，需要完全访问时自动放行。询问和禁止规则仍有效。' },
       fullAccess: { label: '完全访问', hint: '环境支持时，命令可直接访问文件、凭据和网络。请仅用于可信任务。询问和禁止规则仍有效。' },
     },
     exceptions: '例外（高级）',

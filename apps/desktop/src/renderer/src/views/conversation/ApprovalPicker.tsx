@@ -1,6 +1,6 @@
 // The approval policy on the message box, beside the model: what the next
 // turns run under, which is how much the agent may do on this computer
-// without asking. It says so with a shield, and an automatic mode
+// without asking. It says so with a shield, and full access
 // is drawn in the warning colour. A thread's own policy, or
 // for a new conversation the one it will start with; without one it
 // inherits its workspace's, else the profile's settings, else ollupi's
@@ -11,7 +11,7 @@ import type { ApprovalPolicy } from '@ollupi/protocol'
 import { cn, Picker, type PickerAction } from '@ollupi/ui'
 import { ChevronDown, ListChecks, RotateCcw, Shield, ShieldAlert } from 'lucide-react'
 import { useT } from '../../i18n'
-import { approvalPolicies } from '../settings/PermissionEditor'
+import { approvalPolicies, permissionMode } from '../../domains/permissionModes'
 import { chip } from './Composer'
 
 export function ApprovalPicker({
@@ -35,18 +35,16 @@ export function ApprovalPicker({
   const t = m.conversation.composer
   const policies = approvalPolicies(m)
   const label = (p: ApprovalPolicy | undefined) => policies.find((x) => x.value === p)?.label
-  const effective = value ?? inherited
+  const ownMode = permissionMode(value)
+  const inheritedMode = permissionMode(inherited)
+  const effective = ownMode ?? inheritedMode
   const shown = label(effective)
-  const loose = effective === 'never' || effective === 'full-access'
-  // Keep the old automatic approval mode available in settings and visible
-  // here when active. Never silently replace it with full access.
-  const options = policies
-    .filter((p) => p.value !== 'never' || effective === 'never')
-    .map(({ value, label }) => ({ value, label, description: t.approvalHints[value] }))
+  const loose = effective === 'full-access'
+  const options = policies.map(({ value, label }) => ({ value, label, description: t.approvalHints[value] }))
   const actions: PickerAction[] = []
   if (value) {
     actions.push({
-      label: t.approvalInherit(from, inherited === value ? undefined : label(inherited)),
+      label: t.approvalInherit(from, inheritedMode === ownMode ? undefined : label(inheritedMode)),
       icon: <RotateCcw size={14} />,
       onSelect: () => onChange(undefined),
     })

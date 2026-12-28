@@ -5,19 +5,12 @@
 // left out. Deny and ask are decided before allow and escalate; an escalate
 // rule lets a call run without asking also when it needs full access.
 
-import type { ApprovalPolicy, PermissionSettings } from '@ollupi/protocol'
+import type { PermissionSettings } from '@ollupi/protocol'
 import { Button, cn, Field, Select, Textarea } from '@ollupi/ui'
 import { ChevronRight } from 'lucide-react'
 import { useId, useState } from 'react'
-import { useT, type Messages } from '../../i18n'
-
-/** The approval policies, strictest first, as the person reads them. */
-export const approvalPolicies = (m: Messages): { value: ApprovalPolicy; label: string; hint: string }[] => [
-  { value: 'untrusted', ...m.settings.permissions.policies.untrusted },
-  { value: 'on-request', ...m.settings.permissions.policies.onRequest },
-  { value: 'never', ...m.settings.permissions.policies.never },
-  { value: 'full-access', ...m.settings.permissions.policies.fullAccess },
-]
+import { approvalPolicies, permissionMode, type PermissionMode } from '../../domains/permissionModes'
+import { useT } from '../../i18n'
 
 const INHERIT = ''
 
@@ -36,7 +29,7 @@ export function PermissionEditor({
   onSave(settings: PermissionSettings): Promise<boolean>
 }) {
   const m = useT()
-  const [policy, setPolicy] = useState<ApprovalPolicy | typeof INHERIT>(value.approvalPolicy ?? INHERIT)
+  const [policy, setPolicy] = useState<PermissionMode | typeof INHERIT>(permissionMode(value.approvalPolicy) ?? INHERIT)
   const [rules, setRules] = useState<Record<RuleKind, string>>({
     allow: (value.permissions.allow ?? []).join('\n'),
     escalate: (value.permissions.escalate ?? []).join('\n'),
@@ -56,7 +49,7 @@ export function PermissionEditor({
   }
   // Saved settings come back as value, so the button rests until the next edit.
   const unchanged =
-    (next.approvalPolicy ?? INHERIT) === (value.approvalPolicy ?? INHERIT) &&
+    (next.approvalPolicy ?? INHERIT) === (permissionMode(value.approvalPolicy) ?? INHERIT) &&
     kinds.every((k) => (next.permissions[k] ?? []).join('\n') === (value.permissions[k] ?? []).join('\n'))
 
   const save = async () => {
@@ -71,7 +64,7 @@ export function PermissionEditor({
         label={m.settings.permissions.policy}
         hint={policy === INHERIT ? m.settings.permissions.inheritHint(inheritFrom) : approvalPolicies(m).find((p) => p.value === policy)?.hint}
       >
-        <Select value={policy} onChange={(e) => setPolicy(e.target.value as ApprovalPolicy | typeof INHERIT)}>
+        <Select value={policy} onChange={(e) => setPolicy(e.target.value as PermissionMode | typeof INHERIT)}>
           <option value={INHERIT}>{m.settings.permissions.inherit}</option>
           {approvalPolicies(m).map((p) => (
             <option key={p.value} value={p.value}>

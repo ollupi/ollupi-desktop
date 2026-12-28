@@ -120,7 +120,6 @@ export const en = {
     approvalHints: {
       untrusted: 'Asks before anything beyond reading and searching files.',
       'on-request': 'Reads files, edits project files and runs sandboxed commands without asking.',
-      never: 'Commands start in the sandbox. They can request full access without asking you.',
       'full-access': 'Commands can use files, credentials and the network immediately where supported. Ask and deny rules still apply.',
     },
     approvalInherit: (from: string, policy: string | undefined) => (policy ? `Inherit from ${from} (${policy})` : `Inherit from ${from}`),
@@ -548,7 +547,6 @@ export const zh: typeof en = {
     approvalHints: {
       untrusted: '可以直接查看和搜索文件，其他操作先问你。',
       'on-request': '可以直接改这里的文件、运行受限命令。需要完全访问时先问你。',
-      never: '命令先在沙箱内运行。需要完全访问时自动放行。',
       'full-access': '环境支持时，命令可直接访问文件、凭据和网络。询问和禁止规则仍有效。',
     },
     approvalInherit: (from, policy) => (policy ? `跟随${from}（${policy}）` : `跟随${from}`),
