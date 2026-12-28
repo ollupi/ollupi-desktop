@@ -11,12 +11,12 @@ import { ChevronRight } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useT, type Messages } from '../../i18n'
 
-/** Strictest first, so the order itself reads as how much is asked. */
 /** The approval policies, strictest first, as the person reads them. */
 export const approvalPolicies = (m: Messages): { value: ApprovalPolicy; label: string; hint: string }[] => [
   { value: 'untrusted', ...m.settings.permissions.policies.untrusted },
   { value: 'on-request', ...m.settings.permissions.policies.onRequest },
   { value: 'never', ...m.settings.permissions.policies.never },
+  { value: 'full-access', ...m.settings.permissions.policies.fullAccess },
 ]
 
 const INHERIT = ''

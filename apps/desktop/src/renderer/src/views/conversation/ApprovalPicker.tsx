@@ -1,7 +1,7 @@
 // The approval policy on the message box, beside the model: what the next
 // turns run under, which is how much the agent may do on this computer
-// without asking. It says so with a shield, and the loosest policy, which
-// asks nothing, is drawn in the warning colour. A thread's own policy, or
+// without asking. It says so with a shield, and an automatic mode
+// is drawn in the warning colour. A thread's own policy, or
 // for a new conversation the one it will start with; without one it
 // inherits its workspace's, else the profile's settings, else ollupi's
 // (agent/permission.Resolve, the last one set wins). The choices say what
@@ -37,8 +37,12 @@ export function ApprovalPicker({
   const label = (p: ApprovalPolicy | undefined) => policies.find((x) => x.value === p)?.label
   const effective = value ?? inherited
   const shown = label(effective)
-  const loose = effective === 'never'
-  const options = policies.map(({ value, label }) => ({ value, label, description: t.approvalHints[value] }))
+  const loose = effective === 'never' || effective === 'full-access'
+  // Keep the old automatic approval mode available in settings and visible
+  // here when active. Never silently replace it with full access.
+  const options = policies
+    .filter((p) => p.value !== 'never' || effective === 'never')
+    .map(({ value, label }) => ({ value, label, description: t.approvalHints[value] }))
   const actions: PickerAction[] = []
   if (value) {
     actions.push({

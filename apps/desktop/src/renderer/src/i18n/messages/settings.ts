@@ -295,7 +295,7 @@ export const en = {
   },
 
   permissions: {
-    policy: 'Approval policy',
+    policy: 'Permission mode',
     inheritHint: (from: string) => `Uses the policy from ${from}.`,
     inherit: 'Inherit',
     /** Strictest first. The hint says what each one runs without asking,
@@ -303,16 +303,20 @@ export const en = {
      * them, and ask rules still ask. */
     policies: {
       untrusted: {
-        label: 'Always ask first',
+        label: 'Read-only by default',
         hint: 'Only reading files runs on its own. Editing files, running commands and going online all ask you first.',
       },
       onRequest: {
-        label: 'Ask on what matters',
+        label: 'Default',
         hint: 'Reading, editing project files and running commands within their limits run on their own. Fetching web pages, clicking or typing in the browser, external tools that change things, and commands that need full access ask you first.',
       },
       never: {
-        label: 'Just do it',
-        hint: 'Runs everything without asking, even commands that need full access. Your deny rules still hold: a command too complex to check against them is refused.',
+        label: 'Auto-approve',
+        hint: 'Commands start in the sandbox and can request full access without asking you. Ask and deny rules still apply.',
+      },
+      fullAccess: {
+        label: 'Full access',
+        hint: 'On supported hosts, commands run immediately with access to files, credentials and the network. Only use this for trusted work. Ask and deny rules still apply.',
       },
     },
     /** Allow, ask and deny rules, by what each does for the user. */
@@ -330,7 +334,7 @@ export const en = {
     save: 'Save permissions',
     fromWorkspace: 'the workspace',
     fromAgent: 'Settings → Permissions',
-    fromOllupi: 'Ollupi’s default, asking on what matters',
+    fromOllupi: 'Ollupi’s default mode',
     thread: {
       title: 'Conversation permissions',
       intro: 'Layered over the workspace and agent defaults. A running turn uses them from its next batch of calls.',
@@ -637,28 +641,29 @@ export const zh: typeof en = {
   },
 
   permissions: {
-    policy: '审批策略',
+    policy: '权限模式',
     inheritHint: (from) => `使用「${from}」的策略。`,
     inherit: '继承',
     policies: {
-      untrusted: { label: '什么都先问我', hint: '只有读取文件会直接执行；改文件、运行命令、联网，都先问你。' },
-      onRequest: { label: '要紧的先问我', hint: '读取文件、修改项目里的文件、在限制内运行命令，会直接执行；抓取网页、在浏览器里点击或输入、会改动东西的外部工具、需要完全访问的命令，先问你。' },
-      never: { label: '放手去做', hint: '什么都不问，直接执行，包括需要完全访问的命令。你设的禁止规则仍然有效：复杂到无法对照规则检查的命令会被拒绝。' },
+      untrusted: { label: '只读优先', hint: '只有读取文件会直接执行；改文件、运行命令、联网，都先问你。' },
+      onRequest: { label: '默认', hint: '读取文件、修改项目里的文件、在限制内运行命令，会直接执行；抓取网页、在浏览器里点击或输入、会改动东西的外部工具、需要完全访问的命令，先问你。' },
+      never: { label: '自动审批', hint: '命令先在沙箱内运行，需要完全访问时自动放行。询问和禁止规则仍有效。' },
+      fullAccess: { label: '完全访问', hint: '环境支持时，命令可直接访问文件、凭据和网络。请仅用于可信任务。询问和禁止规则仍有效。' },
     },
     exceptions: '例外（高级）',
     exceptionsCount: (n) => `${n} 条规则`,
-    exceptionsHint: '在审批策略之外，单独为个别操作设定。大多数情况下不需要。每行一条：工具名，或工具名加括号写明适用范围，例如 run_command(git:*) 表示所有 git 命令。',
+    exceptionsHint: '在权限模式之外，单独为个别操作设定。大多数情况下不需要。每行一条：工具名，或工具名加括号写明适用范围，例如 run_command(git:*) 表示所有 git 命令。',
     kinds: {
       allow: { label: '总是允许', hint: '直接做，不问你。' },
       escalate: { label: '完全访问也允许', hint: '即使需要完全访问，也直接做，不问你；也包含「总是允许」的范围。' },
-      ask: { label: '总是先问我', hint: '即使审批策略或上面的规则允许，也先问你。' },
+      ask: { label: '总是先问我', hint: '即使权限模式或上面的规则允许，也先问你。' },
       deny: { label: '禁止', hint: '永远不做，优先于上面所有规则。' },
     },
     rulesPlaceholder: 'run_command(git:*)',
     save: '保存权限',
     fromWorkspace: '工作区',
     fromAgent: '设置 → 权限',
-    fromOllupi: 'Ollupi 的默认：要紧的先问我',
+    fromOllupi: 'Ollupi 的默认模式',
     thread: {
       title: '会话权限',
       intro: '叠加在工作区和 agent 默认设置之上。正在进行的轮次从下一批调用起使用它们。',
