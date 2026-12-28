@@ -235,7 +235,7 @@ await call('cron/create', { threadId: thread.id, name: 'hourly-check', spec: '@h
 await call('cron/pause', { threadId: thread.id, name: 'hourly-check', paused: true })
 await call('cron/delete', { threadId: thread.id, name: 'hourly-check' })
 // Each change above arrives as cron/changed, the deletion with a null job.
-await call('thread/updatePermissions', { threadId: thread.id, approvalPolicy: 'never', permissions: { deny: ['run_command(rm:*)'] } })
+await call('thread/updatePermissions', { threadId: thread.id, approvalPolicy: 'full-access', permissions: { deny: ['run_command(rm:*)'] } })
 // A new rule for a server that did not connect cannot be checked: refused.
 await call('workspace/updatePermissions', { workspaceId: ws1.id, permissions: { ask: ['run_command', 'broken__new_tool'] } }).catch(() => {})
 await call('skill/list', {})
