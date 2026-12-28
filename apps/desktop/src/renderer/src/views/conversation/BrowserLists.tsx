@@ -1,4 +1,4 @@
-import { Button, cn, IconButton, Input } from '@ollupi/ui'
+import { Button, cn, IconButton, Input, Loader } from '@ollupi/ui'
 import { History, Star, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Bookmark, BookmarkList, Suggestions, Visit } from '../../../../shared/ipc'
@@ -13,9 +13,10 @@ export function Bookmarks({ onOpen, onClose, onChanged }: { onOpen(url: string):
   const t = useT().conversation.browser
   const [list, setList] = useState<BookmarkList>()
   const [filter, setFilter] = useState('')
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    void desktop.browser.bookmarks.list().then(setList)
+    void desktop.browser.bookmarks.list().then(setList, () => setFailed(true))
   }, [])
 
   const words = filter.trim().toLowerCase()
@@ -29,7 +30,7 @@ export function Bookmarks({ onOpen, onClose, onChanged }: { onOpen(url: string):
         <Input autoFocus aria-label={t.filterBookmarks} placeholder={t.filterBookmarks} value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
       <div className="overflow-y-auto py-1">
-        {!list ? null : own.length === 0 && chrome.length === 0 ? (
+        {!list ? <ListStatus failed={failed} /> : own.length === 0 && chrome.length === 0 ? (
           <p className="px-3 py-4 text-center text-small text-fg-subtle">{words ? t.noBookmarkMatch : t.noBookmarks}</p>
         ) : (
           <>
@@ -73,12 +74,21 @@ export function HistoryList({ onOpen, onClose }: { onOpen(url: string): void; on
   const t = m.conversation.browser
   const locale = useLocale((s) => s.locale)
   const [filter, setFilter] = useState('')
+  const [failed, setFailed] = useState(false)
   const [pages, setPages] = useState<Visit[]>()
   // The pages for what is typed; the latest asked wins.
   const asked = useRef(0)
   const look = (typed: string) => {
     const ask = ++asked.current
-    void desktop.browser.history.list(typed).then((p) => ask === asked.current && setPages(p))
+    setFailed(false)
+    void desktop.browser.history.list(typed).then(
+      (p) => ask === asked.current && setPages(p),
+      () => {
+        if (ask !== asked.current) return
+        setPages(undefined)
+        setFailed(true)
+      },
+    )
   }
   useEffect(() => look(''), [])
 
@@ -97,7 +107,7 @@ export function HistoryList({ onOpen, onClose }: { onOpen(url: string): void; on
         />
       </div>
       <div className="overflow-y-auto py-1">
-        {!pages ? null : pages.length === 0 ? (
+        {!pages ? <ListStatus failed={failed} /> : pages.length === 0 ? (
           <p className="px-3 py-4 text-center text-small text-fg-subtle">{filter.trim() ? t.noHistoryMatch : t.noHistory}</p>
         ) : (
           pages.map((page) => (
@@ -132,6 +142,15 @@ export function HistoryList({ onOpen, onClose }: { onOpen(url: string): void; on
   )
 }
 
+function ListStatus({ failed }: { failed: boolean }) {
+  const t = useT().conversation.browser
+  return (
+    <div role="status" className="flex justify-center px-3 py-4 text-small">
+      {failed ? <p className="text-danger">{t.listFailed}</p> : <Loader label={t.loading} />}
+    </div>
+  )
+}
+
 /** A list under the address bar, at its right, over the page: the page's
  * view steps aside while it is open. It closes on a click elsewhere, other
  * than on a list's own button, or Escape. */
@@ -141,7 +160,12 @@ function Dropdown({ onClose, children }: { onClose(): void; children: ReactNode 
     const away = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node) && !(e.target as Element).closest?.('[data-list-toggle]')) onClose()
     }
-    const escape = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing) return
+      e.preventDefault()
+      box.current?.closest('aside')?.querySelector<HTMLButtonElement>('[data-list-toggle][aria-pressed=true]')?.focus()
+      onClose()
+    }
     document.addEventListener('mousedown', away)
     document.addEventListener('keydown', escape)
     return () => {
@@ -152,7 +176,7 @@ function Dropdown({ onClose, children }: { onClose(): void; children: ReactNode 
   return (
     <div
       ref={box}
-      className="absolute top-full right-2 z-20 mt-1 flex max-h-[70vh] w-96 animate-enter flex-col overflow-hidden rounded-xl bg-raised shadow-lg dark:ring-1 dark:ring-line motion-reduce:animate-fade"
+      className="absolute top-full right-2 z-20 mt-1 flex max-h-[min(70vh,calc(100vh-12rem))] w-96 max-w-[calc(100%-1rem)] animate-enter flex-col overflow-hidden rounded-xl bg-raised shadow-lg dark:ring-1 dark:ring-line motion-reduce:animate-fade"
     >
       {children}
     </div>
@@ -164,12 +188,15 @@ function Dropdown({ onClose, children }: { onClose(): void; children: ReactNode 
  * address bar focused until the click opens it. */
 export function Offered({ id, items, pick, onPick, onOpen }: { id: string; items: Suggestions['items']; pick: number; onPick(i: number): void; onOpen(url: string): void }) {
   const t = useT().conversation.browser
+  useEffect(() => {
+    if (pick >= 0) document.getElementById(`${id}-${pick}`)?.scrollIntoView({ block: 'nearest' })
+  }, [id, pick])
   return (
     <ul
       id={id}
       role="listbox"
       aria-label={t.offered}
-      className="absolute top-full right-2 left-2 z-20 mt-1 animate-enter overflow-hidden rounded-xl bg-raised p-1 shadow-lg dark:ring-1 dark:ring-line motion-reduce:animate-fade"
+      className="absolute top-full right-2 left-2 z-20 mt-1 max-h-[min(70vh,calc(100vh-12rem))] animate-enter overflow-y-auto rounded-xl bg-raised p-1 shadow-lg dark:ring-1 dark:ring-line motion-reduce:animate-fade"
     >
       {items.map((page, i) => (
         <li
@@ -181,15 +208,17 @@ export function Offered({ id, items, pick, onPick, onOpen }: { id: string; items
           onMouseDown={(e) => e.preventDefault()}
           onMouseEnter={() => onPick(i)}
           onClick={() => onOpen(page.url)}
-          className={cn('flex cursor-default items-center gap-2 px-3 py-1.5 text-small', i === pick && 'bg-hover')}
+          className={cn('flex cursor-default items-center gap-2 rounded-lg px-2 py-2 text-small', i === pick && 'bg-hover')}
         >
           {page.bookmarked ? (
             <Star size={14} aria-label={t.bookmarked} className="shrink-0 text-fg-subtle" />
           ) : (
             <History size={14} aria-label={t.visited} className="shrink-0 text-fg-subtle" />
           )}
-          {page.title && <span className="max-w-[60%] shrink-0 truncate text-fg">{page.title}</span>}
-          <span className="min-w-0 truncate font-mono text-fg-subtle">{written(page.url)}</span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            {page.title && <span className="truncate text-ui text-fg">{page.title}</span>}
+            <span className="truncate text-fg-muted">{written(page.url)}</span>
+          </span>
         </li>
       ))}
     </ul>
@@ -197,7 +226,7 @@ export function Offered({ id, items, pick, onPick, onOpen }: { id: string; items
 }
 
 function Group({ label }: { label: string }) {
-  return <div className="px-3 pt-2 pb-1 text-small font-medium text-fg-subtle">{label}</div>
+  return <div className="truncate px-4 pt-2 pb-1 text-small font-semibold text-fg-muted">{label}</div>
 }
 
 /** A page in a list: its title, and under it where it is; a click opens
@@ -209,10 +238,10 @@ function Row({ url, title, detail, onOpen, removeLabel, onRemove }: { url: strin
         type="button"
         title={url}
         onClick={() => onOpen(url)}
-        className="flex min-w-0 flex-1 flex-col rounded-lg px-2.5 py-1.5 text-left hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
+        className="flex min-w-0 flex-1 flex-col rounded-lg px-3 py-1.5 text-left hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
       >
-        <span className="truncate text-small text-fg">{title}</span>
-        <span className="truncate text-small text-fg-subtle">{detail}</span>
+        <span className="truncate text-ui font-medium text-fg">{title}</span>
+        <span className="truncate text-small text-fg-muted">{detail}</span>
       </button>
       {onRemove && removeLabel && (
         <IconButton label={removeLabel} size="sm" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={onRemove}>

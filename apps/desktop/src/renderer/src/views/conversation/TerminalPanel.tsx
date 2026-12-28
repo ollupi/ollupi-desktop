@@ -7,23 +7,35 @@
 // asks nothing.
 
 import type { WorkspaceRow } from '@ollupi/protocol'
-import { IconButton } from '@ollupi/ui'
+import { Button, cn, IconButton } from '@ollupi/ui'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
-import { RotateCcw } from 'lucide-react'
+import { Folder, RotateCcw, ShieldAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useAppearance } from '../../domains/appearance'
-import { attachTerminal } from '../../domains/terminal'
+import { useEnvironment } from '../../domains/environments'
+import { attachTerminal, type TerminalStatus } from '../../domains/terminal'
+import { useConnection } from '../../gateway/connection'
 import { useT } from '../../i18n'
 import { SidePanel } from './SidePanel'
 
 export function TerminalPanel({ workspace }: { workspace: WorkspaceRow }) {
   const t = useT().conversation.terminal
   const host = useRef<HTMLDivElement>(null)
-  // A new shell replaces the one running when this changes.
+  // Reattach after a failed connection, an exit or a confirmed restart.
   const [restarts, setRestarts] = useState(0)
+  const [status, setStatus] = useState<TerminalStatus>('connecting')
+  const [closing, setClosing] = useState(false)
+  const environment = useEnvironment(workspace.environmentId)
+  const machine = environment?.name || workspace.environmentId
+  const scope = [workspace.name, machine].filter(Boolean).join(' · ')
+  const online = useConnection(s => s.gateway === 'connected')
+  const ready = status === 'connected'
+  const retry = status === 'failed' || status === 'exited'
+  const recolor = useRef<() => void>(undefined)
   const appearance = useAppearance()
+  useEffect(() => recolor.current?.(), [appearance])
   const { id: workspaceId, environmentId } = workspace
   const stream = useRef<ReturnType<typeof attachTerminal>>(undefined)
 
@@ -45,10 +57,14 @@ export function TerminalPanel({ workspace }: { workspace: WorkspaceRow }) {
         ...(dark.matches ? ansiDark : ansiLight),
       }
     }
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     const term = new Terminal({
       fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim(),
       fontSize: 12,
-      cursorBlink: true,
+      cursorBlink: !reduced.matches,
+      disableStdin: true,
+      cursorInactiveStyle: 'none',
+      lineHeight: 1.25,
       scrollback: 5000,
       // A program that takes the mouse (vim, less, an agent's TUI) gets every
       // drag, so nothing could be selected to copy; Option-drag selects all
@@ -58,8 +74,11 @@ export function TerminalPanel({ workspace }: { workspace: WorkspaceRow }) {
     })
     // The page's colours follow the system as it changes; the terminal's
     // were read once, so they are read again.
-    const recolor = () => (term.options.theme = theme())
-    dark.addEventListener('change', recolor)
+    const updateTheme = () => { term.options.theme = theme() }
+    const updateMotion = () => { term.options.cursorBlink = !reduced.matches }
+    recolor.current = updateTheme
+    dark.addEventListener('change', updateTheme)
+    reduced.addEventListener('change', updateMotion)
     const fit = new FitAddon()
     term.loadAddon(fit)
     term.open(el)
@@ -68,7 +87,11 @@ export function TerminalPanel({ workspace }: { workspace: WorkspaceRow }) {
       size: () => ({ cols: term.cols, rows: term.rows }),
       reset: () => term.reset(),
       write: data => term.write(data),
-      exited: () => term.write(`\r\n${t.exited}\r\n`),
+      status: (state) => {
+        term.options.disableStdin = state !== 'connected'
+        if (state === 'exited' || state === 'failed') term.blur()
+        setStatus(state)
+      },
     })
     stream.current = session
     const input = term.onData(session.send)
@@ -79,13 +102,24 @@ export function TerminalPanel({ workspace }: { workspace: WorkspaceRow }) {
     return () => {
       stream.current = undefined
       session.dispose()
-      dark.removeEventListener('change', recolor)
+      recolor.current = undefined
+      dark.removeEventListener('change', updateTheme)
+      reduced.removeEventListener('change', updateMotion)
       observer.disconnect()
       input.dispose()
       resized.dispose()
       term.dispose()
     }
-  }, [workspaceId, environmentId, restarts, appearance.scheme, t.exited])
+  }, [workspaceId, environmentId, restarts])
+
+  const restart = async () => {
+    const current = stream.current
+    if (!current || closing || !confirm(t.confirmRestart(scope))) return
+    setClosing(true)
+    const closed = await current.close()
+    if (closed && stream.current === current) setRestarts(n => n + 1)
+    setClosing(false)
+  }
 
   return (
     <SidePanel
@@ -94,21 +128,37 @@ export function TerminalPanel({ workspace }: { workspace: WorkspaceRow }) {
       title={t.title}
       closeLabel={t.close}
       bare
-      actions={
-        <IconButton
-          label={t.restart}
-          size="sm"
-          onClick={() => {
-            void stream.current?.close().then(closed => {
-              if (closed) setRestarts(n => n + 1)
-            })
-          }}
-        >
+      actions={ready && (
+        <IconButton label={t.restart} size="sm" disabled={closing || !online} onClick={() => void restart()}>
           <RotateCcw size={14} />
         </IconButton>
+      )}
+      chrome={
+        <div className="flex items-center gap-2 border-b border-line px-5 pb-3 text-ui text-fg-muted" title={scope}>
+          <Folder size={16} aria-hidden className="shrink-0" />
+          <span className="truncate text-fg">{workspace.name}</span>
+          {machine && <span className="max-w-1/2 shrink-0 truncate">· {machine}</span>}
+        </div>
       }
     >
-      <div ref={host} className="min-h-0 flex-1 bg-canvas px-2 py-1" />
+      {/* FitAddon measures the full host box. Keep gutters outside its grid. */}
+      <div ref={host} className="my-3 mr-1 ml-5 min-h-0 flex-1 overflow-hidden bg-canvas" />
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-2 text-small">
+        <span role="status" className={cn('flex items-center gap-2', status === 'failed' ? 'text-danger' : 'text-fg-muted')}>
+          <span aria-hidden className={cn('size-1.5 rounded-full', ready ? 'bg-success' : 'bg-current')} />
+          {t[status]}
+        </span>
+        {retry ? (
+          <Button size="sm" disabled={!online} className="h-7" onClick={() => setRestarts(n => n + 1)}>
+            {status === 'exited' ? t.start : t.retry}
+          </Button>
+        ) : (
+          <span className="flex items-center gap-1 text-fg-muted">
+            <ShieldAlert size={14} aria-hidden />
+            {t.access}
+          </span>
+        )}
+      </div>
     </SidePanel>
   )
 }

@@ -19,7 +19,7 @@ import {
   type Timeline,
 } from '@ollupi/core'
 import { cn, Details } from '@ollupi/ui'
-import { ChevronRight } from 'lucide-react'
+import { BookOpen, ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useLocale, useT } from '../../i18n'
 import { modelName } from '../common/modelName'
@@ -46,19 +46,23 @@ export function ContextPanel({ timeline }: { timeline: Timeline | undefined }) {
   const latest = latestContextCall(calls)
   const memory = timeline && latest ? promptMemory(timeline, latest) : undefined
   const t = useT().conversation.context
+  const usage = latest && contextUse(latest.stats)
   const connection = (c: ModelCall) => modelName(timeline?.turns.find((t) => t.id === c.turnId)?.model.connection ?? c.stats.model ?? '')
 
   return (
     <SidePanel panel="context" title={t.title} closeLabel={t.close}>
-      {!latest ? (
-        <p className="text-small text-fg-subtle">{t.empty}</p>
+      {!latest || !usage || usage.budget <= 0 ? (
+        <p className="px-1 text-ui text-fg-muted">{latest ? t.unavailable : t.empty}</p>
       ) : (
-        <div className="flex flex-col gap-5">
-          <Summary use={contextUse(latest.stats)} memories={memory ? (memory.global?.ids.length ?? 0) + (memory.local?.ids.length ?? 0) : 0} />
-          <Details summary={<span className="text-ui text-fg-muted">{t.details}</span>}>
-            <div className="flex flex-col gap-6 pt-4">
+        <div className="flex flex-col gap-4 px-1">
+          <Summary use={usage} memories={memory ? (memory.global?.ids.length ?? 0) + (memory.local?.ids.length ?? 0) : 0} />
+          <Details
+            className="mx-0 my-0 w-full justify-between border-t border-line px-0 py-2"
+            summary={<span className="text-ui font-semibold text-fg">{t.details}</span>}
+          >
+            <div className="flex flex-col gap-6 pt-2">
               <Overview
-                use={contextUse(latest.stats)}
+                use={usage}
                 details={{ memory: memory && <MemoryDetails memory={memory} /> }}
               />
               <LastCall call={latest} />
@@ -71,24 +75,41 @@ export function ContextPanel({ timeline }: { timeline: Timeline | undefined }) {
   )
 }
 
-/** How full it is, in words: roomy, getting full (three quarters of the way
- * to where it summarizes), or full; then what it will do about it, and the
- * memories it carries about the person. */
+/** The compaction threshold can be lower than the window limit. Crossing
+ * it does not say that a compaction has already happened. */
 function Summary({ use, memories }: { use: ContextUse; memories: number }) {
   const t = useT().conversation.context
-  const state = use.used >= use.compactAt ? 'full' : use.used >= use.compactAt * 0.75 ? 'near' : 'roomy'
+  const threshold = use.compactAt > 0 ? use.compactAt : undefined
+  const state = use.used >= use.budget ? t.state.full
+    : !threshold ? t.lastPrompt
+    : use.used >= threshold ? t.state.compact
+    : use.used >= threshold * 0.75 ? t.state.near
+    : t.state.roomy
   const used = percent(use.used, use.budget)
+  const remaining = Math.max(0, use.budget - use.used)
   return (
-    <section className="flex flex-col gap-2.5">
-      <h3 className="text-display text-fg">{t.state[state]}</h3>
-      <p className="text-ui text-fg-muted">{t.stateLine(used, percent(use.compactAt, use.budget))}</p>
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-title text-fg">{state}</h3>
+        <span className="text-display text-ink tabular-nums" title={t.windowUsed(used)}>{used}%</span>
+      </div>
       <div className="relative">
         <div className="h-2 overflow-hidden rounded-full bg-fg/10" role="img" aria-label={t.windowUsed(used)}>
           <div className="h-full rounded-full bg-ink" style={{ width: `${Math.min(100, used)}%` }} />
         </div>
-        <CompactMark at={use.compactAt} of={use.budget} className="-top-1 h-4" />
+        <CompactMark at={use.compactAt} of={use.budget} className="-top-1 h-4 ring-1 ring-canvas" />
       </div>
-      {memories > 0 && <p className="text-ui text-fg-muted">{t.remembers(memories)}</p>}
+      <div className="flex flex-wrap justify-between gap-1 text-small text-fg-muted tabular-nums">
+        <span title={`${use.used} / ${use.budget}`}>{t.used} <strong className="font-semibold text-fg">{formatTokens(use.used)}</strong> / {formatTokens(use.budget)} tokens</span>
+        <span title={String(remaining)}>{t.free} <strong className="font-semibold text-fg">{formatTokens(remaining)}</strong></span>
+      </div>
+      {threshold && <p className="text-ui text-fg-muted">{t.stateLine(percent(threshold, use.budget))}</p>}
+      {memories > 0 && (
+        <p className="flex items-center gap-2 text-small text-fg-muted">
+          <BookOpen size={14} aria-hidden className="shrink-0" />
+          {t.remembers(memories)}
+        </p>
+      )}
     </section>
   )
 }
@@ -141,12 +162,6 @@ function Overview({ use, details }: { use: ContextUse; details: Partial<Record<P
   const free = Math.max(0, use.budget - use.used)
   return (
     <Section title={t.lastPrompt} hint={t.lastPromptHint(use.calibrated)}>
-      <div className="flex items-baseline justify-between">
-        <span className="text-display text-fg tabular-nums">{percent(use.used, use.budget)}%</span>
-        <span className="text-small text-fg-muted tabular-nums">
-          {formatTokens(use.used)} / {formatTokens(use.budget)}
-        </span>
-      </div>
       <div className="relative">
         <Segments
           segments={present.map((p) => ({ key: p.key, label: t.parts[p.key], tokens: use[p.key], color: colorOf(p) }))}
@@ -155,17 +170,6 @@ function Overview({ use, details }: { use: ContextUse; details: Partial<Record<P
           rest={{ key: 'free', label: t.free, tokens: free, color: FREE }}
         />
         <CompactMark at={use.compactAt} of={use.budget} className="-top-1 h-4" />
-      </div>
-      <div className="relative h-3.5">
-        <span
-          className="absolute text-small whitespace-nowrap text-fg-subtle"
-          style={{
-            left: `${Math.min(100, (use.compactAt / use.budget) * 100)}%`,
-            transform: use.compactAt / use.budget > 0.85 ? 'translateX(-100%)' : 'translateX(-50%)',
-          }}
-        >
-          {t.autoCompact}
-        </span>
       </div>
       <ul className="flex flex-col">
         {present.map((p) => (
@@ -179,11 +183,11 @@ function Overview({ use, details }: { use: ContextUse; details: Partial<Record<P
 
 /** One part of the prompt; with details, a click opens them under it. */
 function PartRow({ label, color, tokens, budget, details }: { label: string; color: string; tokens: number; budget: number; details: ReactNode }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   const row = (
     <>
       <span className={cn('size-3.5 shrink-0 rounded-sm', color)} />
-      <span className="flex flex-1 items-center gap-1 text-fg">
+      <span className="flex min-w-0 flex-1 items-center gap-1 text-fg [overflow-wrap:anywhere]">
         {label}
         {details && <ChevronRight size={14} className={cn('text-fg-subtle transition-transform duration-160 ease-standard', open && 'rotate-90')} />}
       </span>
@@ -191,14 +195,14 @@ function PartRow({ label, color, tokens, budget, details }: { label: string; col
       <span className="w-12 text-right text-fg tabular-nums">{share(tokens, budget)}</span>
     </>
   )
-  if (!details) return <li className="flex h-7 items-center gap-2 text-ui">{row}</li>
+  if (!details) return <li className="flex min-h-7 items-center gap-2 text-ui">{row}</li>
   return (
     <li className="flex flex-col">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="-mx-2.5 flex h-8 items-center gap-2 rounded-lg px-2.5 text-left text-ui transition-colors duration-100 ease-standard hover:bg-hover"
+        className="flex min-h-7 items-center gap-2 rounded-lg text-left text-ui transition-colors duration-100 ease-standard hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
       >
         {row}
       </button>
@@ -263,7 +267,7 @@ function MemoryList({ title, section }: { title: string; section: MemorySection 
       {section.entries ? (
         <ul className="selectable flex flex-col gap-1.5 text-small text-fg-muted">
           {section.entries.map((m) => (
-            <li key={m.id} className="line-clamp-3">
+            <li key={m.id} className="line-clamp-3 [overflow-wrap:anywhere]">
               {m.topic && <span className="font-medium text-fg">{m.topic}{m.text ? ': ' : ''}</span>}
               {m.text}
             </li>
@@ -300,7 +304,7 @@ function History({ calls, connection, partial }: { calls: ModelCall[]; connectio
                 <div className="relative">
                   <div className="h-1 overflow-hidden rounded-full bg-hover">
                     <div
-                      className={cn('h-full', c.kind === 'compaction' ? 'bg-warning' : 'bg-fg/35')}
+                      className={cn('h-full', c.kind === 'compaction' ? 'bg-ink' : 'bg-fg/35')}
                       style={{ width: `${Math.min(100, percent(use.used, use.budget))}%` }}
                     />
                   </div>
@@ -317,6 +321,7 @@ function History({ calls, connection, partial }: { calls: ModelCall[]; connectio
 /** Where compaction starts on a bar of the input budget. */
 function CompactMark({ at, of, className }: { at: number; of: number; className: string }) {
   const t = useT().conversation.context
+  if (at <= 0 || of <= 0) return null
   return (
     <div
       title={t.autoCompactAt(formatTokens(at))}

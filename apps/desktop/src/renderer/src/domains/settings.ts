@@ -11,6 +11,7 @@ import { create } from 'zustand'
 import { gateway } from '../gateway/connection'
 import type { Domain } from '../gateway/domain'
 import { run } from '../gateway/run'
+import { defaultPermissionMode } from './permissionModes'
 
 /** Undefined until read on a connection. */
 export const useSettings = create<{ settings: SettingsRow | undefined }>()(() => ({ settings: undefined }))
@@ -87,5 +88,5 @@ export function updateUserPermissions(settings: PermissionSettings): Promise<boo
 /** The user's approval policy, which a thread inherits when neither it nor
  * its workspace sets one. Use ollupi's default once settings are known. */
 export function useUserPolicy(): ApprovalPolicy | undefined {
-  return useSettings((s) => s.settings && (s.settings.permissions.approvalPolicy ?? 'on-request'))
+  return useSettings((s) => s.settings && (s.settings.permissions.approvalPolicy ?? defaultPermissionMode))
 }

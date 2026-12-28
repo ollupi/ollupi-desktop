@@ -133,14 +133,14 @@ describe('the panel beside the conversation', () => {
     expect(shown()).toBe(panel)
   })
 
-  it("keeps each conversation's own panel, never another's", () => {
+  it.each(['context', 'permissions', 'tasks'] as const)("keeps each conversation's own %s panel", (panel) => {
     go({ kind: 'thread', threadId: 'th1' })
-    openPanel('context')
+    openPanel(panel)
     go({ kind: 'thread', threadId: 'th2' })
     openPanel('browser')
 
     go({ kind: 'thread', threadId: 'th1' })
-    expect(shown()).toBe('context')
+    expect(shown()).toBe(panel)
     go({ kind: 'thread', threadId: 'th2' })
     expect(shown()).toBe('browser')
   })

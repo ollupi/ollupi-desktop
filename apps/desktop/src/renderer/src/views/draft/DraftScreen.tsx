@@ -59,53 +59,50 @@ export function DraftScreen({ workspaceId }: { workspaceId: string | undefined }
         <header className="drag @container flex h-16 shrink-0 items-center justify-end gap-2 px-5">
           <PanelButtons workspace={!!workspace} hub={hub} thread={undefined} />
         </header>
-        {/* The greeting and the cards share the message box's column: the
-            page reads as one axis, not a title in the middle of a sheet. */}
         <div className="relative min-h-0 flex-1">
-          <div className="h-full overflow-y-auto px-6">
-            <div className="mx-auto flex min-h-full w-full max-w-thread flex-col items-center justify-center gap-2 pb-24 [@media(max-height:740px)]:pb-5">
-              {/* Before the first conversation ever, the little wolf says hello once. */}
-              {/* The emblem the first time; under dusk, a small savanna horizon after. */}
-              {firstUse ? <Emblem className="mb-3 size-16" /> : <Horizon className="pointer-events-none mb-4 h-auto w-80 max-w-full [@media(max-height:660px)]:hidden" />}
-              <h1 className="text-center text-hero text-fg">{hub ? m.conversation.draft.hubTitle : m.conversation.draft.title}</h1>
-              {(hub || !project) && (
-                <p className="max-w-full text-center text-ui text-fg-muted">
-                  {hub ? m.conversation.draft.hubIntro : m.conversation.draft.noFolder}
+          <div className="h-full overflow-y-auto">
+            <div className="flex min-h-full flex-col items-center justify-center pt-4 pb-20 [@media(max-height:740px)]:pb-6">
+              <div className="mb-8 flex w-full max-w-thread flex-col items-center gap-2 px-28 text-center">
+                {firstUse
+                  ? <Emblem className="mb-2 size-14 [@media(max-height:660px)]:hidden" />
+                  : <Horizon className="pointer-events-none mb-2 h-auto w-72 max-w-full [@media(max-height:660px)]:hidden" />}
+                <h1 className="text-hero text-balance text-fg">{hub ? m.conversation.draft.hubTitle : m.conversation.draft.title}</h1>
+                <p className="max-w-full text-ui wrap-anywhere text-balance text-fg-muted line-clamp-2" title={project?.name}>
+                  {hub ? m.conversation.draft.hubIntro : project ? m.conversation.draft.inProject(project.name) : m.conversation.draft.noFolder}
                 </p>
-              )}
+              </div>
+              <Composer
+                key={draft}
+                draft={draft}
+                placeholder={hub ? m.conversation.draft.hubPlaceholder : m.conversation.draft.placeholder}
+                onSubmit={(message) => hub && workspace
+                  ? submitSuperAgentDraft(workspace.id, message)
+                  : startThread(workspaceId, message, !named || repository ? environment?.id : undefined)}
+                toolbar={
+                  <>
+                    <div className="flex max-w-full min-w-0 items-center gap-2">
+                      {localFolder
+                        ? <span className={locationLabel} title={environment?.name}>{m.settings.servers.thisMac}</span>
+                        : <EnvironmentPicker current={environment} inWorkspace={!!named && !repository} />}
+                      <WorkspacePicker workspaceId={project?.id} />
+                    </div>
+                    <div className="flex max-w-full min-w-0 items-center gap-2">
+                      <ModelPicker inherited={undefined} />
+                      <ApprovalPicker
+                        value={approval}
+                        inherited={workspace?.settings.approvalPolicy ?? agentPolicy}
+                        from={m.settings.permissions.fromWorkspace}
+                        onChange={chooseApproval}
+                      />
+                    </div>
+                  </>
+                }
+              />
               <Suggestions draftKey={draft} workspace={project} hub={hub} />
             </div>
           </div>
-          {/* Above the message box, so the box cannot paint over it. */}
           <ToastHost />
         </div>
-        <Composer
-          key={draft}
-          draft={draft}
-          placeholder={hub ? m.conversation.draft.hubPlaceholder : m.conversation.draft.placeholder}
-          onSubmit={(message) => hub && workspace
-            ? submitSuperAgentDraft(workspace.id, message)
-            : startThread(workspaceId, message, !named || repository ? environment?.id : undefined)}
-          toolbar={
-            <>
-              <div className="flex max-w-full min-w-0 items-center gap-2">
-                {localFolder
-                  ? <span className={locationLabel} title={environment?.name}>{m.settings.servers.thisMac}</span>
-                  : <EnvironmentPicker current={environment} inWorkspace={!!named && !repository} />}
-                <WorkspacePicker workspaceId={project?.id} />
-              </div>
-              <div className="flex max-w-full min-w-0 items-center gap-2">
-                <ModelPicker inherited={undefined} />
-                <ApprovalPicker
-                  value={approval}
-                  inherited={workspace?.settings.approvalPolicy ?? agentPolicy}
-                  from={m.settings.permissions.fromWorkspace}
-                  onChange={chooseApproval}
-                />
-              </div>
-            </>
-          }
-        />
       </div>
       <PanelLeaving.Provider value={leaving}>
         {shown === 'browser' && <BrowserPanel thread={DRAFT_BROWSER} />}

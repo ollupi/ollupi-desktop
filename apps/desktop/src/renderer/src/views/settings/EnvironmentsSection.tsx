@@ -7,22 +7,26 @@
 // any environment in use stay: ollupi refuses to remove them.
 
 import type { EnvironmentRow } from '@ollupi/protocol'
-import { Button, IconButton, Input } from '@ollupi/ui'
-import { Box, ChevronRight, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { Button, Input } from '@ollupi/ui'
+import { Box, ChevronRight, Cloud, Monitor, Trash2 } from 'lucide-react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import {
   defaultEnvironment,
   deleteEnvironment,
+  knownUsedEnvironments,
   listedEnvironments,
   providerName,
   renameEnvironment,
   useEnvironments,
 } from '../../domains/environments'
+import { useArchivedThreads, useThreads } from '../../domains/threads'
+import { useWorkspaces } from '../../domains/workspaces'
+import { useConnection } from '../../gateway/connection'
 import { useT } from '../../i18n'
 import { activeServerIsManaged, desktop } from '../../platform/desktop'
 import { SandboxServices, type SandboxRootChange } from './SandboxServices'
 
-export function EnvironmentsSection() {
+export function EnvironmentsSection({ adding, onAdded }: { adding: boolean; onAdded(): void }) {
   const m = useT()
   const t = m.conversation.environments
   const list = useEnvironments((s) => s.list)
@@ -31,8 +35,11 @@ export function EnvironmentsSection() {
   const environments = listedEnvironments(list, providers)
   const [managed, setManaged] = useState(false)
   const [rootChange, setRootChange] = useState<SandboxRootChange>()
-  const [adding, setAdding] = useState(false)
-  const addPanel = useId()
+  const online = useConnection((s) => s.gateway === 'connected')
+  const workspaces = useWorkspaces((s) => s.list)
+  const threads = useThreads((s) => s.list)
+  const archived = useArchivedThreads((s) => s.list)
+  const used = useMemo(() => knownUsedEnvironments(workspaces, archived ? [...threads, ...archived] : threads), [workspaces, threads, archived])
 
   useEffect(() => {
     let live = true
@@ -45,100 +52,96 @@ export function EnvironmentsSection() {
   }, [providers])
 
   return (
-    <div className="flex flex-col gap-4">
-      <ul className="flex flex-col management-card divide-y divide-line">
-        {environments.map((environment) => (
-          <Row key={environment.id} environment={environment} first={environment.id === first?.id}
-            managed={managed} onRootSaved={setRootChange} />
-        ))}
-      </ul>
-      <p className="-mt-2 text-small text-fg-subtle">{t.renameHint}</p>
-      <Button type="button" variant="ghost" size="sm" className="self-start"
-        aria-expanded={adding} aria-controls={addPanel} onClick={() => setAdding(!adding)}>
-        {!adding && <Plus size={16} aria-hidden />}
-        {adding ? m.common.cancel : t.addEnvironment}
-      </Button>
-      <div id={addPanel} hidden={!adding}>
-        {adding && <SandboxServices providers={providers} rootChange={rootChange} onAdded={() => setAdding(false)} />}
+    <div className="flex flex-col gap-3">
+      {!online && <p role="status" className="text-small text-fg-muted">{m.shell.connection.reconnecting}</p>}
+      <div id="add-environment" hidden={!adding}>
+        {adding && <SandboxServices providers={providers} rootChange={rootChange} onAdded={onAdded} />}
       </div>
+      {environments.length ? (
+        <ul className="management-card divide-y divide-line">
+          {environments.map((environment) => (
+            <Row key={environment.id} environment={environment} first={environment.id === first?.id}
+              used={used.has(environment.id)} online={online} managed={managed} onRootSaved={setRootChange} />
+          ))}
+        </ul>
+      ) : online && <p className="text-ui text-fg-muted">{t.empty}</p>}
     </div>
   )
 }
-/** One environment: its name, renamed in place, what sandbox it is, and but
- * for the user's first the way to remove it. */
-function Row({ environment, first, managed, onRootSaved }: {
-  environment: EnvironmentRow; first: boolean; managed: boolean; onRootSaved(change: SandboxRootChange): void
+
+function Row({ environment, first, used, online, managed, onRootSaved }: {
+  environment: EnvironmentRow; first: boolean; used: boolean; online: boolean; managed: boolean; onRootSaved(change: SandboxRootChange): void
 }) {
   const t = useT().conversation.environments
   const providers = useEnvironments((s) => s.providers)
+  const nameId = useId()
   const shown = environment.name
   const [name, setName] = useState(shown)
   // A rename lands through environment/changed, as does one made elsewhere.
   useEffect(() => setName(shown), [shown])
   const provider = providerName(environment.provider, providers)
   const connection = providers.find((p) => p.id === environment.provider)
+  const Icon = environment.provider === 'mac' ? Monitor : environment.provider === 'cloudflare' ? Cloud : Box
+  const [pending, setPending] = useState(false)
   const editableRoot = managed && connection?.endpoint &&
     (environment.provider === 'mac' || environment.provider === 'cloudflare') ? environment.provider : undefined
 
   const rename = async () => {
     const next = name.trim()
-    if (!next || next === shown) {
+    if (pending || !online || !next || next === shown) {
       setName(shown)
       return
     }
+    setPending(true)
     // A refused rename leaves the old name, which the input then shows again.
     if (!(await renameEnvironment(environment.id, next))) setName(shown)
+    setPending(false)
   }
 
   const remove = async () => {
-    if (!confirm(t.removeConfirm(shown))) return
+    if (first || used || pending || !online || !confirm(t.removeConfirm(shown))) return
+    setPending(true)
     await deleteEnvironment(environment.id)
+    setPending(false)
   }
 
   return (
     <li>
-      <details className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 hover:bg-canvas/50 focus-visible:outline focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
-          <ChevronRight size={14} className="shrink-0 text-fg-muted group-open:rotate-90" aria-hidden />
-          <Box size={14} className="shrink-0 text-fg-muted" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">{shown}</span>
-          <span className="shrink-0 text-small text-fg-subtle">{provider}</span>
+      <details className="group/env">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-2 hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+          <Icon size={16} className="shrink-0 text-fg-muted" aria-hidden />
+          <span title={shown} className="min-w-0 truncate text-ui font-medium">{shown}</span>
+          {(first || used) && <span className="shrink-0 text-small text-fg-muted">{first ? t.defaultEnvironment : t.inUse}</span>}
+          <span title={provider} className="ml-auto max-w-[38%] truncate text-small text-fg-muted">{provider}</span>
+          <ChevronRight size={14} className="shrink-0 text-fg-muted motion-safe:transition-transform group-open/env:rotate-90" aria-hidden />
         </summary>
-        <div className="flex flex-col gap-2 px-3 pb-3 pl-11">
-          <div className="flex items-center gap-2">
-            <Input
-              value={name}
-              aria-label={t.rename}
-              className="h-6 min-w-0 max-w-52 border-transparent px-1.5"
-              onChange={(e) => setName(e.target.value)}
-              onBlur={() => void rename()}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur()
-                if (e.key === 'Escape') setName(shown)
-              }}
-            />
-            {!first && (
-              <IconButton label={`${t.remove} ${shown}`} size="sm" onClick={() => void remove()}>
-                <Trash2 size={14} />
-              </IconButton>
-            )}
-          </div>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-small">
-            <dt className="text-fg-subtle">{t.provider}</dt>
-            <dd>{provider}</dd>
-            <dt className="text-fg-subtle">ID</dt>
-            <dd className="break-all font-mono">{environment.id}</dd>
+        <div className="flex flex-col gap-3 pr-4 pb-4 pl-10">
+          <dl className="selectable grid grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-2 text-small">
+            <dt className="text-fg-muted"><label htmlFor={nameId}>{t.environmentName}</label></dt>
+            <dd>
+              <Input id={nameId} value={name} title={shown} readOnly={pending || !online}
+                onChange={(e) => setName(e.target.value)}
+                onBlur={() => void rename()}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) return
+                  if (e.key === 'Enter') e.currentTarget.blur()
+                  if (e.key === 'Escape') setName(shown)
+                }}
+              />
+            </dd>
+            <dt className="text-fg-muted">ID</dt>
+            <dd className="font-mono wrap-anywhere">{environment.id}</dd>
             {connection?.endpoint && (
               <>
-                <dt className="text-fg-subtle">{t.endpoint}</dt>
-                <dd className="break-all font-mono">{connection.endpoint}</dd>
-                <dt className="text-fg-subtle">Token</dt>
-                <dd>{connection.tokenConfigured ? t.tokenConfigured : t.unavailableProvider}</dd>
+                <dt className="text-fg-muted">{t.endpoint}</dt>
+                <dd className="font-mono wrap-anywhere">{connection.endpoint}</dd>
+                <dt className="text-fg-muted">Token</dt>
+                <dd>{connection.tokenConfigured ? t.tokenConfigured : t.unconfigured}</dd>
               </>
             )}
             {(connection?.rootPath || editableRoot) && (
               <>
-                <dt className="text-fg-subtle">{t.sandboxBaseDirectory}</dt>
+                <dt className="text-fg-muted">{t.sandboxBaseDirectory}</dt>
                 <dd>
                   {editableRoot
                     ? <SandboxRootEditor key={editableRoot + ':' + connection?.endpoint}
@@ -149,7 +152,14 @@ function Row({ environment, first, managed, onRootSaved }: {
             )}
           </dl>
           {!connection && <p className="text-small text-fg-subtle">{t.unavailableProvider}</p>}
-          {first && <p className="text-small text-fg-subtle">{t.firstStays}</p>}
+          <div className="flex items-center border-t border-line pt-2">
+            {first || used ? (
+              <p className="text-small text-fg-muted">{first ? t.firstStays : t.usedHint}</p>
+            ) : (
+              <Button size="sm" variant="ghost" className="ml-auto hover:text-danger" aria-label={`${t.remove} ${shown}`}
+                disabled={!online || pending} icon={<Trash2 size={14} aria-hidden />} onClick={() => void remove()}>{t.remove}</Button>
+            )}
+          </div>
         </div>
       </details>
     </li>
@@ -259,7 +269,7 @@ function SandboxRootEditor({ provider, activeRoot, onRootSaved }: {
       {savedMacRoot && savedMacRoot !== activeRoot && <p role="status" className="text-small text-fg-subtle">
         {t.macSandboxSaved} <span className="break-all font-mono">{savedMacRoot}</span>
       </p>}
-      {error && <p role="alert" className="text-small text-fg">{error}</p>}
+      {error && <p role="alert" className="text-small wrap-anywhere text-danger">{error}</p>}
     </div>
   )
 }

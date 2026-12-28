@@ -23,11 +23,14 @@ export const en = {
       'Memories are kept for all conversations in this profile, for conversations outside workspaces, or per workspace; other scopes have some. Choose a different scope.',
     emptyYet: 'Nothing remembered yet',
     emptyYetHint: 'Memories are distilled from finished turns once a model to learn with is chosen.',
-    search: 'Search memories',
+    search: 'Search this scope',
+    clear: 'Clear search',
+    scoped: (n: number) => n === 1 ? '1 memory here' : `${n} memories here`,
+    matches: (n: number) => n === 1 ? '1 result' : `${n} results`,
     noMatch: 'No memory here matches.',
   },
   status: {
-    active: (n: number) => (n === 1 ? '1 memory' : `${n} memories`),
+    active: (n: number) => (n === 1 ? '1 in this profile' : `${n} in this profile`),
     pending: (n: number) => (n === 1 ? '1 turn to learn from' : `${n} turns to learn from`),
     /** What went wrong while learning, by the code ollupi gives the failure;
      * said of no time, as both the current failure and a skip use it. */
@@ -62,7 +65,7 @@ export const en = {
     backToWorkspaceHint: (workspace: string) => `Only conversations in ${workspace} will use it`,
     from: (place: string) => `from ${place}`,
     forget: 'Forget',
-    forgetConfirm: 'Forget this memory?',
+    forgetConfirm: (topic: string) => `Forget “${topic}”?`,
   },
   settings: {
     learn: 'Learn from conversations',
@@ -95,11 +98,14 @@ export const zh: typeof en = {
     emptyHereHint: '记忆按此身份的所有会话、工作区之外的会话或各个工作区分别保存；可以切换范围查看其他记忆。',
     emptyYet: '还没有记忆',
     emptyYetHint: '在「记忆设置」里开启学习并选择模型，Ollupi 就能从对话中记住你的偏好。',
-    search: '搜索记忆',
+    search: '搜索当前范围的记忆',
+    clear: '清除搜索',
+    scoped: (n) => `当前范围 ${n} 条`,
+    matches: (n) => `搜索结果 ${n} 条`,
     noMatch: '这里没有匹配的记忆。',
   },
   status: {
-    active: (n) => `共 ${n} 条记忆`,
+    active: (n) => `当前身份共 ${n} 条`,
     pending: (n) => `${n} 轮待学习`,
     failure: {
       model_request: '请求模型失败',
@@ -127,7 +133,7 @@ export const zh: typeof en = {
     backToWorkspaceHint: (workspace) => `只在「${workspace}」的会话里使用`,
     from: (place) => `来自 ${place}`,
     forget: '遗忘',
-    forgetConfirm: '遗忘这条记忆？',
+    forgetConfirm: (topic) => `遗忘「${topic}」这条记忆？`,
   },
   settings: {
     learn: '从会话中学习',

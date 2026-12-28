@@ -1,5 +1,5 @@
 import { cn, ToolMenu, useTooltip } from '@ollupi/ui'
-import { Ellipsis, FolderTree, Gauge, Globe, ListTodo, SquareTerminal } from 'lucide-react'
+import { Ellipsis, FolderTree, Gauge, Globe, ListChecks, ListTodo, SquareTerminal } from 'lucide-react'
 import { togglePanel, usePanel } from '../../domains/navigation'
 import { useT } from '../../i18n'
 
@@ -7,6 +7,7 @@ const ICONS = {
   browser: Globe,
   files: FolderTree,
   terminal: SquareTerminal,
+  tasks: ListChecks,
   context: Gauge,
   todos: ListTodo,
 }
@@ -25,7 +26,7 @@ export function PanelButtons({ workspace, thread, hub = false }: { workspace: bo
   const m = useT()
   const menuPanels: (keyof typeof ICONS)[] = []
   if (workspace && !hub) menuPanels.push('files', 'terminal')
-  if (thread) menuPanels.push('context')
+  if (thread) menuPanels.push('tasks', 'context')
 
   const items = menuPanels.map((p) => {
     const Icon = ICONS[p]

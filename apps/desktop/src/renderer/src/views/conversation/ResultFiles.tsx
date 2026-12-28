@@ -5,9 +5,10 @@
 // which may be another machine than the window's, so they open nowhere
 // else.
 
+import { cn } from '@ollupi/ui'
 import { useConnection } from '../../gateway/connection'
-import { FileText } from 'lucide-react'
-import { useContext, useEffect, useState } from 'react'
+import { ChevronDown, ChevronRight, FileText, FileVideo, Image } from 'lucide-react'
+import { useContext, useEffect, useId, useState } from 'react'
 import { workspacePath } from '../../domains/filePaths'
 import { isImagePath, isVideoPath, readMedia } from '../../domains/files'
 import { showFile } from '../../domains/navigation'
@@ -15,57 +16,68 @@ import { useT } from '../../i18n'
 import { CachedVideo } from '../common/CachedVideo'
 import { ThreadWorkspace } from '../common/FileLink'
 
-/** Cards beyond this fold into a count; the steps list every file. */
+/** Reveal additional files here, independently of the tool log. */
 const SHOWN = 3
 
 export function ResultFiles({ paths }: { paths: string[] }) {
   const workspace = useContext(ThreadWorkspace)
   const t = useT().conversation.results
+  const [expanded, setExpanded] = useState(false)
+  const id = useId()
   if (paths.length === 0) return null
   return (
-    <div className="flex flex-col gap-2">
-      {paths.slice(0, SHOWN).map((path) => {
-        // ollupi names a file inside the workspace relative to its root.
-        const inside = workspace ? workspacePath(path, workspace.rootPath) : undefined
-        const full = path.startsWith('/') || !workspace?.rootPath ? path : `${workspace.rootPath}/${path}`
-        const slash = full.lastIndexOf('/')
-        const name = full.slice(slash + 1)
-        const folder = slash > 0 ? full.slice(full.lastIndexOf('/', slash - 1) + 1, slash) : ''
-        const media = workspace && inside && (isImagePath(inside) || isVideoPath(inside))
-        return (
-          <div key={path} className="flex flex-col gap-2">
-            {media && workspace && inside && (isVideoPath(inside) ? (
-              <CachedVideo workspaceId={workspace.id} environmentId={workspace.environmentId} path={inside} name={name} />
-            ) : (
-              <InlineResultMedia
-                workspaceId={workspace.id}
-                environmentId={workspace.environmentId}
-                path={inside}
-                name={name}
-                onOpen={() => showFile(workspace.id, inside, workspace.environmentId)}
-              />
-            ))}
-            <div className="flex w-full max-w-110 items-center gap-3 rounded-2xl bg-surface py-2.5 pr-2.5 pl-2.5">
+    <div className="w-full max-w-130 rounded-2xl bg-surface p-1">
+      <ul id={id}>
+        {(expanded ? paths : paths.slice(0, SHOWN)).map((path) => {
+          // ollupi names a file inside the workspace relative to its root.
+          const inside = workspace ? workspacePath(path, workspace.rootPath) : undefined
+          const full = path.startsWith('/') || !workspace?.rootPath ? path : `${workspace.rootPath}/${path}`
+          const slash = full.lastIndexOf('/')
+          const name = full.slice(slash + 1)
+          const folder = slash > 0 ? full.slice(full.lastIndexOf('/', slash - 1) + 1, slash) : ''
+          const Icon = isImagePath(path) ? Image : isVideoPath(path) ? FileVideo : FileText
+          const media = workspace && inside && (isImagePath(inside) || isVideoPath(inside))
+          return (
+            <li key={path} className="flex flex-col">
+              {media && workspace && inside && (isVideoPath(inside) ? (
+                <CachedVideo workspaceId={workspace.id} environmentId={workspace.environmentId} path={inside} name={name} />
+              ) : (
+                <InlineResultMedia
+                  workspaceId={workspace.id}
+                  environmentId={workspace.environmentId}
+                  path={inside}
+                  name={name}
+                  onOpen={() => showFile(workspace.id, inside, workspace.environmentId)}
+                />
+              ))}
               <button
                 type="button"
                 disabled={!inside}
                 title={full}
                 onClick={() => workspace && inside && showFile(workspace.id, inside, workspace.environmentId)}
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none disabled:cursor-default disabled:opacity-70"
+                className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left enabled:hover:bg-canvas focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none disabled:cursor-default"
               >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-canvas text-fg-muted">
-                  <FileText size={18} aria-hidden />
-                </span>
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-ui font-semibold text-fg">{name}</span>
-                  {folder && <span className="truncate text-small text-fg-subtle">{t.inFolder(folder)}</span>}
-                </span>
+                <Icon size={16} className="shrink-0 text-ink" aria-hidden />
+                <span className="min-w-0 flex-1 truncate text-ui font-semibold text-fg">{name}</span>
+                {folder && <span className="max-w-1/3 truncate text-small text-fg-muted"><span className="sr-only">{t.inFolder(folder)}</span><span aria-hidden>{folder}</span></span>}
+                {inside && <ChevronRight size={14} className="shrink-0 text-fg-subtle" aria-hidden />}
               </button>
-            </div>
-          </div>
-        )
-      })}
-      {paths.length > SHOWN && <span className="pl-3 text-small text-fg-subtle">{t.more(paths.length - SHOWN)}</span>}
+            </li>
+          )
+        })}
+      </ul>
+      {paths.length > SHOWN && (
+        <button
+          type="button"
+          aria-controls={id}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+          className="flex min-h-8 w-full items-center gap-2.5 rounded-xl px-3 text-small font-medium text-ink hover:bg-canvas focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
+        >
+          <ChevronDown size={16} className={cn('transition-transform motion-reduce:transition-none', expanded && 'rotate-180')} aria-hidden />
+          {expanded ? t.less : t.more(paths.length - SHOWN)}
+        </button>
+      )}
     </div>
   )
 }

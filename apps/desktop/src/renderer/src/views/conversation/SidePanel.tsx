@@ -103,7 +103,9 @@ export function SidePanel({
   /** A width within what the conversation beside it leaves. */
   const fit = (w: number) => {
     const room = aside.current?.parentElement?.getBoundingClientRect().width ?? Infinity
-    return Math.max(MIN_WIDTH, Math.min(w, room - CONVERSATION_ROOM))
+    // A sheet only needs the exposed strip at its left (@max-3xl below).
+    const sheet = aside.current && getComputedStyle(aside.current).position === 'absolute'
+    return Math.max(MIN_WIDTH, Math.min(w, room - (sheet ? 48 : CONVERSATION_ROOM)))
   }
 
   const drag = (e: PointerEvent<HTMLDivElement>) => {

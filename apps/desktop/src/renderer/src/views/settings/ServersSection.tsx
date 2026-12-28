@@ -1,127 +1,132 @@
 import { errorMessage } from '@ollupi/client'
-import { Badge, Button, cn, Dialog, Field, Input } from '@ollupi/ui'
-import { Plus } from 'lucide-react'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Button, cn, Dialog, Field, IconButton, Input } from '@ollupi/ui'
+import { Check, ChevronRight, Laptop, Pencil, Plus, Server, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ServerSettings, ServersSettings } from '../../../../shared/ipc'
+import { useConnection } from '../../gateway/connection'
 import { useT } from '../../i18n'
 import { desktop } from '../../platform/desktop'
 
-/** The servers on file, and switching to one. The window reconnects to the
- * one switched to; the turns running on the other keep running there. */
-function useServers() {
+/** The server list lives on this Mac and stays usable while disconnected. */
+export function useServers(addSize: 'sm' | 'lg' = 'sm') {
   const [state, setState] = useState<ServersSettings>()
-  const [busy, setBusy] = useState<string>()
+  const [pending, setPending] = useState<{ id: string; action: 'select' | 'remove' }>()
   const [error, setError] = useState<string>()
+  const [editing, setEditing] = useState<ServerSettings | 'new'>()
+  const t = useT().settings.servers
 
-  const reload = useCallback(() => {
-    void desktop.servers.read().then(setState).catch((err: unknown) => setError(errorMessage(err)))
-  }, [])
-  useEffect(reload, [reload])
-
-  const switchTo = async (id: string): Promise<void> => {
-    if (id === state?.active) return
+  const reload = useCallback(async () => {
     setError(undefined)
-    setBusy(id)
     try {
-      await desktop.servers.select(id)
+      setState(await desktop.servers.read())
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }, [])
+  useEffect(() => { void reload() }, [reload])
+
+  const change = async (server: ServerSettings, action: 'select' | 'remove') => {
+    const active = state?.active === server.id
+    if (pending || (active && action === 'select')) return
+    if (action === 'remove') {
+      const target = server.managed ? t.thisMac : server.name
+      const effect = server.managed ? t.stopManaged : active ? t.disconnect : ''
+      if (!confirm([t.removeConfirm(target), server.url, effect].filter(Boolean).join('\n'))) return
+    }
+    setError(undefined)
+    setPending({ id: server.id, action })
+    try {
+      await desktop.servers[action](server.id)
+      await reload()
     } catch (err) {
       setError(errorMessage(err))
     } finally {
-      setBusy(undefined)
+      setPending(undefined)
     }
   }
 
-  return { state, busy, error, setError, reload, switchTo }
-}
-
-/** One row of a server list: its name and address, whether it is the one in
- * use, and the actions of the list it appears in. */
-function ServerLine({ name, detail, mono = true, badge, inUse, children }: { name: string; detail?: string; mono?: boolean; badge?: ReactNode; inUse: boolean; children?: ReactNode }) {
-  const t = useT().settings.servers
-  return (
-    <li className="flex min-h-12 items-center gap-3 px-5 py-2.5">
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-ui font-medium text-fg">{name}</div>
-        {detail && <div className={cn('selectable truncate text-small text-fg-muted', mono && 'font-mono')}>{detail}</div>}
-      </div>
-      {badge}
-      {inUse && <Badge>{t.inUse}</Badge>}
-      {children}
-    </li>
+  const add = (
+    <Button size={addSize} variant="primary" icon={<Plus size={16} />} disabled={!state || !!pending} onClick={() => setEditing('new')}>
+      {t.add}
+    </Button>
   )
+  const dialog = editing && state && (
+    <ServerDialog server={editing === 'new' ? undefined : editing} active={state.active}
+      onSaved={reload} onClose={() => setEditing(undefined)} />
+  )
+  return { state, pending, error, change, reload, setEditing, add, dialog }
 }
 
-/** The ollupi servers this app connects to, as registered: `ollupi serve`
- * on this Mac, on another machine, or behind a tunnel. The one in use is
- * marked; another one is switched to; any is edited or removed. */
-export function ServersSection() {
+export function ServersSection({ manager }: { manager: ReturnType<typeof useServers> }) {
   const m = useT()
   const t = m.settings.servers
-  const { state, busy, error, setError, reload, switchTo } = useServers()
-  const [editing, setEditing] = useState<ServerSettings | 'new'>()
-
-  // Nothing before the servers are read, so the list never names a guess.
-  if (!state) return error ? <p className="text-small text-warning">{error}</p> : null
-  const active = state.active
-
-  const remove = async (server: ServerSettings): Promise<void> => {
-    if (!confirm(t.removeConfirm(server.name))) return
-    setError(undefined)
-    try {
-      await desktop.servers.remove(server.id)
-      reload()
-    } catch (err) {
-      setError(errorMessage(err))
-    }
-  }
-
+  const { state, pending, error, change, reload, setEditing } = manager
+  const gateway = useConnection((s) => s.gateway)
+  const status = gateway === 'connected' ? t.connected : gateway === 'reconnecting' ? m.shell.connection.reconnecting
+    : gateway === 'connecting' ? m.shell.connection.starting : m.shell.connection.stopped
+  const ordered = state && [...state.servers.filter((s) => s.id === state.active), ...state.servers.filter((s) => s.id !== state.active)]
   return (
     <>
-      <ul className="flex flex-col management-card divide-y divide-line">
-        {state.servers.length === 0 && <li className="px-5 py-3 text-small text-fg-muted">{t.none}</li>}
-        {state.servers.map((server) => {
-          const inUse = server.id === active
-          const shown = server.managed ? t.thisMac : server.name
-          return (
-            <ServerLine
-              key={server.id}
-              name={shown}
-              detail={server.url}
-              badge={server.managed ? <Badge>{t.managed}</Badge> : undefined}
-              inUse={inUse}
-            >
-              <Button size="sm" variant="ghost" className="text-danger hover:text-danger" onClick={() => void remove(server)}>
-                {t.remove}
-              </Button>
-              {/* The one the app runs has no address or token to edit. */}
-              {!server.managed && (
-                <Button size="sm" onClick={() => setEditing(server)}>
-                  {t.edit}
-                </Button>
-              )}
-              {!inUse && (
-                <Button size="sm" loading={busy === server.id} onClick={() => void switchTo(server.id)}>
-                  {t.use}
-                </Button>
-              )}
-            </ServerLine>
-          )
-        })}
-      </ul>
-      <div>
-        <Button icon={<Plus size={14} />} onClick={() => setEditing('new')}>
-          {t.add}
-        </Button>
-      </div>
-      {error && <p className="text-small text-warning">{error}</p>}
-      {editing && <ServerDialog server={editing === 'new' ? undefined : editing} onSaved={reload} onClose={() => setEditing(undefined)} />}
+      {!state && !error && <p role="status" className="text-small text-fg-muted">{m.common.reading}</p>}
+      {ordered && !ordered.length && <p className="text-ui text-fg-muted">{t.none}</p>}
+      {ordered && ordered.length > 0 && (
+        <ul className="management-card divide-y divide-line">
+          {ordered.map((server) => {
+            const active = server.id === state?.active
+            const name = server.managed ? t.thisMac : server.name
+            const Icon = server.managed ? Laptop : Server
+            const target = `${name} · ${server.url}`
+            return (
+              <li key={server.id} className="flex min-h-16 items-center gap-3 px-4 py-3">
+                <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg', active ? 'bg-ink text-ink-fg' : 'bg-surface text-fg-muted')}>
+                  <Icon size={16} aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="truncate text-ui font-semibold" title={name}>{name}</span>
+                    {server.managed && <span className="text-small text-fg-muted">{t.managed}</span>}
+                  </div>
+                  <div className="selectable font-mono text-small wrap-anywhere text-fg-muted">{server.url}</div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <IconButton size="sm" label={t.remove} hint={target} aria-label={`${t.remove} ${target}`} className="hover:text-danger"
+                    disabled={!!pending} onClick={() => void change(server, 'remove')}><Trash2 size={14} /></IconButton>
+                  {!server.managed && (
+                    <IconButton size="sm" label={t.edit} hint={target} aria-label={`${t.edit} ${target}`} disabled={!!pending}
+                      onClick={() => setEditing(server)}><Pencil size={14} /></IconButton>
+                  )}
+                  {active ? (
+                    <span role="status" className="relative ml-1 flex min-w-16 items-center justify-center gap-1 text-small font-medium text-ink">
+                      {gateway === 'connected' && <Check size={14} aria-hidden />}
+                      <span className="sr-only">{t.inUse} </span>{status}
+                    </span>
+                  ) : (
+                    <Button size="sm" className="ml-1 min-w-16" disabled={!!pending} aria-label={`${t.use} ${target}`}
+                      loading={pending?.id === server.id && pending.action === 'select'} onClick={() => void change(server, 'select')}>
+                      {t.use}
+                    </Button>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {error && (
+        <div role="alert" className="flex items-center gap-2 text-small wrap-anywhere text-danger">
+          {error}
+          {!state && <Button size="sm" onClick={() => void reload()}>{m.common.retry}</Button>}
+        </div>
+      )}
     </>
   )
 }
 
-/** A server's name, address, gateway token and Access service token. The
- * secrets kept are never shown: an empty field keeps them. */
-function ServerDialog({ server, onSaved, onClose }: { server?: ServerSettings; onSaved(): void; onClose(): void }) {
+/** Blank secrets retain the stored values. Clearing the Access ID removes
+ * the Access pair. The gateway token is never read back into the form. */
+function ServerDialog({ server, active, onSaved, onClose }: {
+  server?: ServerSettings; active: string; onSaved(): Promise<void>; onClose(): void
+}) {
   const m = useT()
   const t = m.settings.servers
   const [name, setName] = useState(server?.name ?? '')
@@ -131,13 +136,22 @@ function ServerDialog({ server, onSaved, onClose }: { server?: ServerSettings; o
   const [accessClientSecret, setAccessClientSecret] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
+  const clientId = accessClientId.trim()
+  const secret = accessClientSecret.trim()
+  const keepsAccess = server?.hasAccessSecret && clientId === server.accessClientId
+  const needsSecret = !!clientId && !secret && !keepsAccess
+  const needsId = !!secret && !clientId
+  const dirty = name !== (server?.name ?? '') || url !== (server?.url ?? '') ||
+    !!token || !!accessClientSecret || accessClientId !== (server?.accessClientId ?? '')
+  const disabled = saving || !dirty || !url.trim() || (!token.trim() && !server?.hasToken) || needsId || needsSecret
 
-  const save = async (): Promise<void> => {
+  const save = async () => {
+    if (disabled) return
     setSaving(true)
     setError(undefined)
     try {
       await desktop.servers.save({ id: server?.id, name, url, token, accessClientId, accessClientSecret })
-      onSaved()
+      await onSaved()
       onClose()
     } catch (err) {
       setError(errorMessage(err))
@@ -145,90 +159,78 @@ function ServerDialog({ server, onSaved, onClose }: { server?: ServerSettings; o
       setSaving(false)
     }
   }
+  const close = () => {
+    if (!saving && (!dirty || confirm(t.discard))) onClose()
+  }
 
   return (
-    <Dialog
-      title={server ? t.editTitle : t.addTitle}
-      description={
-        <>
-          {t.description}{' '}
-          <a className="text-ink underline underline-offset-2" href={t.guideBase + 'access'} target="_blank" rel="noreferrer">
-            {t.lanGuide}
-          </a>
-          {' · '}
-          <a className="text-ink underline underline-offset-2" href={t.guideBase + 'cloudflare-tunnel'} target="_blank" rel="noreferrer">
-            {t.tunnelGuide}
-          </a>
-        </>
-      }
-      closeLabel={m.common.close}
-      onClose={onClose}
+    <Dialog title={server ? t.editTitle : t.addTitle} closeLabel={m.common.close} onClose={close}
       footer={
         <>
-          <Button size="lg" onClick={onClose}>
-            {m.common.cancel}
-          </Button>
-          <Button size="lg" variant="primary" loading={saving} onClick={() => void save()}>
-            {m.common.save}
+          <Button size="lg" disabled={saving} onClick={close}>{m.common.cancel}</Button>
+          <Button size="lg" variant="primary" loading={saving} disabled={disabled} onClick={() => void save()}>
+            {server ? m.common.save : !active ? t.saveAndConnect : t.add}
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-4">
-        <Field label={t.name} hint={t.nameHint}>
-          <Input value={name} placeholder={t.namePlaceholder} maxLength={120} onChange={(e) => setName(e.target.value)} />
-        </Field>
+      <div className="flex flex-col gap-3" onChange={() => setError(undefined)}>
         <Field label={t.url} hint={t.urlHint}>
-          <Input value={url} placeholder="wss://ollupi.example.com" spellCheck={false} autoFocus={!server} onChange={(e) => setUrl(e.target.value)} />
+          <Input size="lg" value={url} placeholder="wss://ollupi.example.com" spellCheck={false} autoCapitalize="none"
+            required disabled={saving} onChange={(e) => setUrl(e.target.value)} />
         </Field>
-        <Field label={t.token} hint={t.tokenHint}>
-          <Input
-            type="password"
-            value={token}
+        <Field label={t.token} hint={server?.hasToken ? undefined : t.tokenHint}>
+          <Input type="password" size="lg" value={token} required={!server?.hasToken}
             placeholder={server?.hasToken ? t.kept : '<secret>.<profile>'}
-            autoComplete="off"
-            onChange={(e) => setToken(e.target.value)}
-          />
+            autoComplete="off" disabled={saving} onChange={(e) => setToken(e.target.value)} />
         </Field>
-        <Field label={t.accessId}>
-          <Input value={accessClientId} placeholder="…….access" spellCheck={false} autoComplete="off" onChange={(e) => setAccessClientId(e.target.value)} />
+        <Field label={t.name}>
+          <Input size="lg" value={name} placeholder={t.nameHint} maxLength={120} disabled={saving} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label={t.accessSecret} hint={t.accessHint}>
-          <Input
-            type="password"
-            value={accessClientSecret}
-            placeholder={server?.hasAccessSecret ? t.kept : undefined}
-            autoComplete="off"
-            onChange={(e) => setAccessClientSecret(e.target.value)}
-          />
-        </Field>
-        <p className="text-small text-fg-subtle">{t.encrypted}</p>
-        {error && <p className="text-small text-warning">{error}</p>}
+        <details className="group/access" open={!!server?.accessClientId}>
+          <summary tabIndex={0} className="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-lg text-ui font-medium hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none">
+            <ChevronRight size={14} aria-hidden className="group-open/access:rotate-90" />
+            Cloudflare Access
+            <span className="ml-auto text-small font-normal text-fg-muted">{clientId && !needsSecret ? t.configured : t.optional}</span>
+          </summary>
+          <div className="mt-2 flex flex-col gap-3">
+            <p className="text-small text-fg-muted">{t.accessHint}</p>
+            <Field label={t.accessId}>
+              <Input size="lg" value={accessClientId} placeholder="…….access" spellCheck={false} autoComplete="off"
+                disabled={saving} onChange={(e) => setAccessClientId(e.target.value)} />
+            </Field>
+            <Field label={t.accessSecret}>
+              <Input type="password" size="lg" value={accessClientSecret} placeholder={keepsAccess ? t.kept : undefined}
+                autoComplete="off" disabled={saving} onChange={(e) => setAccessClientSecret(e.target.value)} />
+            </Field>
+          </div>
+        </details>
+        {(needsSecret || needsId) && <p role="status" className="text-small text-fg-muted">{t.completeAccess}</p>}
+        {server?.hasAccessSecret && !clientId && <p role="status" className="text-small text-warning">{t.clearAccess}</p>}
+        {server?.hasToken && server.url !== url.trim() && !token.trim() && <p role="status" className="text-small text-warning">{t.reuse}</p>}
+        <div className="flex flex-col gap-1 text-small text-fg-muted">
+          <p>{t.encrypted}</p>
+          <div className="flex flex-wrap gap-x-3">
+            <a className="underline underline-offset-2 hover:text-fg" href={t.guideBase + 'access'} target="_blank" rel="noreferrer">{t.lanGuide}</a>
+            <a className="underline underline-offset-2 hover:text-fg" href={t.guideBase + 'cloudflare-tunnel'} target="_blank" rel="noreferrer">{t.tunnelGuide}</a>
+          </div>
+        </div>
+        {error && <p role="alert" className="text-small wrap-anywhere text-danger">{error}</p>}
       </div>
     </Dialog>
   )
 }
 
-/** The servers, for when the settings are out of reach because no server
- * is connected: the same list, to add, edit or switch to one. */
+/** Before the first connection, replace the picker with the editor so
+ * Escape and keyboard focus belong to only one dialog at a time. */
 export function ServersDialog({ onClose }: { onClose(): void }) {
   const m = useT()
   const t = m.settings.servers
-  return (
-    <Dialog
-      title={t.pickerTitle}
-      description={t.pickerDescription}
-      closeLabel={m.common.close}
-      onClose={onClose}
-      footer={
-        <Button size="lg" onClick={onClose}>
-          {m.common.close}
-        </Button>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <ServersSection />
-      </div>
+  const manager = useServers('lg')
+  return manager.dialog ?? (
+    <Dialog wide title={t.pickerTitle} description={t.pickerDescription} closeLabel={m.common.close} onClose={onClose}
+      footer={<><Button size="lg" onClick={onClose}>{m.common.close}</Button>{manager.add}</>}>
+      <ServersSection manager={manager} />
     </Dialog>
   )
 }

@@ -1,8 +1,10 @@
 import type { SandboxProviderRow } from '@ollupi/protocol'
 import { Button, Field, Input, Select } from '@ollupi/ui'
+import { ChevronRight, Settings2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { CloudflareSandboxSettings, MacSandboxSettings } from '../../../../shared/ipc'
 import { addEnvironment } from '../../domains/environments'
+import { useConnection } from '../../gateway/connection'
 import { useT } from '../../i18n'
 import { desktop } from '../../platform/desktop'
 
@@ -72,12 +74,14 @@ export function SandboxServices({ providers, rootChange, onAdded }: {
   const selected = selectedType && options.has(selectedType) ? selectedType : options.keys().next().value
   const type: ServiceType | undefined = selected === 'mac' || selected === 'cloudflare' ? selected : undefined
   const settings = type === 'mac' ? macSettings : type === 'cloudflare' ? cloudflareSettings : undefined
-  const canAdd = providers.some((provider) => provider.id === selected)
+  const online = useConnection((s) => s.gateway === 'connected')
+  const available = providers.some((provider) => provider.id === selected)
+  const canAdd = online && available
   const loadErrors = [macError, cloudflareError].filter(Boolean)
   const showRemoteCloudflareHint = cloudflareSettings === null && !cloudflare
   if (!selected) {
     return loadErrors.length > 0
-      ? <p role="alert" className="text-small text-fg">{loadErrors.join(' ')}</p>
+      ? <p role="alert" className="text-small wrap-anywhere text-danger">{loadErrors.join(' ')}</p>
       : showRemoteCloudflareHint && <p className="text-small text-fg-subtle">{t.remoteCloudflare}</p>
   }
 
@@ -147,54 +151,68 @@ export function SandboxServices({ providers, rootChange, onAdded }: {
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl bg-surface px-3 py-2">
-      <h3 className="text-ui font-medium">{t.sandboxServices}</h3>
-        <Field label={t.sandboxServiceType}>
-          <Select value={selected} disabled={!!pending || adding} onChange={(e) => {
-            setSelectedType(e.target.value)
-            setError('')
-          }}>
-            {[...options].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </Select>
-        </Field>
-      <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void add() }}>
-        <Input value={name} aria-label={t.namePlaceholder} placeholder={t.namePlaceholder}
-          className="min-w-0 flex-1" disabled={!canAdd || adding} onChange={(e) => setName(e.target.value)} />
-        <Button type="submit" size="sm" disabled={!canAdd || !name.trim() || !!pending || adding} loading={adding}>{t.add}</Button>
+    <section className="management-card flex flex-col gap-3 p-4">
+      <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void add() }}>
+        <div className="min-w-40 flex-1">
+          <Field label={t.sandboxServiceType}>
+            <Select value={selected} disabled={!!pending || adding} onChange={(e) => {
+              setSelectedType(e.target.value)
+              setError('')
+            }}>
+              {[...options].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </Select>
+          </Field>
+        </div>
+        <div className="min-w-40 flex-1">
+          <Field label={t.environmentName}>
+            <Input value={name} placeholder={t.namePlaceholder}
+              disabled={!canAdd || adding} onChange={(e) => setName(e.target.value)} />
+          </Field>
+        </div>
+        <Button type="submit" variant="primary" disabled={!canAdd || !name.trim() || !!pending || adding} loading={adding}>{t.add}</Button>
       </form>
-      {settings && <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void save() }}>
-        <Field label={t.endpoint} hint={isMac ? t.macSandboxEndpointHint : undefined}>
-          <Input value={url} onChange={(e) => updateDraft({ url: e.target.value })} type="url" required disabled={!!pending} />
-        </Field>
-        <Field label="Token" hint={tokenHint}>
-          <Input value={token} onChange={(e) => updateDraft({ token: e.target.value })} type="password" autoComplete="off" disabled={!!pending} />
-        </Field>
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-40 flex-1">
-            <Field label={t.sandboxBaseDirectory}>
-              <Input
-                value={rootPath}
-                onChange={(e) => updateDraft({ rootPath: e.target.value })}
-                placeholder={isMac ? macSettings?.defaultRootPath : '/workspace'}
-                disabled={!!pending}
-              />
-            </Field>
+      {loadErrors.length > 0 && <p role="alert" className="text-small wrap-anywhere text-danger">{loadErrors.join(' ')}</p>}
+      {settings && <details key={type} open={!available} className="group/service border-t border-line pt-2">
+        <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-lg text-ui font-medium hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none">
+          <Settings2 size={16} aria-hidden />
+          {t.sandboxServices}
+          <ChevronRight size={14} aria-hidden className="ml-auto group-open/service:rotate-90" />
+        </summary>
+        <p className="mt-1 text-small text-fg-muted">{t.sharedSandboxRoot}</p>
+        <form className="mt-3 flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void save() }}>
+          <Field label={t.endpoint} hint={isMac ? t.macSandboxEndpointHint : undefined}>
+            <Input value={url} onChange={(e) => updateDraft({ url: e.target.value })} type="url" required disabled={!!pending} />
+          </Field>
+          <Field label="Token" hint={tokenHint}>
+            <Input value={token} onChange={(e) => updateDraft({ token: e.target.value })} type="password" autoComplete="off" disabled={!!pending} />
+          </Field>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-40 flex-1">
+              <Field label={t.sandboxBaseDirectory}>
+                <Input
+                  value={rootPath}
+                  onChange={(e) => updateDraft({ rootPath: e.target.value })}
+                  placeholder={isMac ? macSettings?.defaultRootPath : '/workspace'}
+                  disabled={!!pending}
+                />
+              </Field>
+            </div>
+            {isMac && (
+              <Button type="button" variant="ghost" size="sm" disabled={!!pending} onClick={() => void chooseRoot()}>
+                {t.chooseMacSandboxRoot}
+              </Button>
+            )}
           </div>
-          {isMac && (
-            <Button type="button" variant="ghost" size="sm" disabled={!!pending} onClick={() => void chooseRoot()}>
-              {t.chooseMacSandboxRoot}
+          <p className="text-small text-fg-subtle">{isMac ? t.macSandboxRootHint : t.cloudflareSandboxRootHint}</p>
+          {error && <p role="alert" className="text-small wrap-anywhere text-danger">{error}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" size="sm" disabled={!!pending || adding || !url.trim() || !isMac && !token.trim() && !keptCloudflareToken} loading={pending === 'save'}>
+              {isMac ? t.saveMacSandbox : t.saveCloudflare}
             </Button>
-          )}
-        </div>
-        <p className="text-small text-fg-subtle">{isMac ? t.macSandboxRootHint : t.cloudflareSandboxRootHint}</p>
-        {(error || loadErrors.length > 0) && <p role="alert" className="text-small text-fg">{error || loadErrors.join(' ')}</p>}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" size="sm" disabled={!!pending || adding || !url.trim() || !isMac && !token.trim() && !keptCloudflareToken} loading={pending === 'save'}>
-            {isMac ? t.saveMacSandbox : t.saveCloudflare}
-          </Button>
-          {isMac && <p role="status" className="text-small text-fg-subtle">{savedMac ? t.macSandboxSaved : t.macSandboxRestart}</p>}
-        </div>
-      </form>}
+            {isMac && <p role="status" className="text-small text-fg-subtle">{savedMac ? t.macSandboxSaved : t.macSandboxRestart}</p>}
+          </div>
+        </form>
+      </details>}
       {type === 'cloudflare' && showRemoteCloudflareHint && <p className="text-small text-fg-subtle">{t.remoteCloudflare}</p>}
     </section>
   )

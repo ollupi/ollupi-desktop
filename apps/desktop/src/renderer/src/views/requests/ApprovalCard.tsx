@@ -13,7 +13,7 @@
 import { approvalCallOf, preparedOf } from '@ollupi/core'
 import type { Decision, ThreadRow } from '@ollupi/protocol'
 import { ActionCard, Button, cn, type ButtonProps } from '@ollupi/ui'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Folder } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTimeline } from '../../domains/conversation'
 import type { PendingRequest } from '../../domains/requests'
@@ -44,9 +44,11 @@ export function ApprovalCard({ request }: { request: Extract<PendingRequest, { k
   const first: Decision | undefined = fullAccess ? 'decline' : decisions.includes('accept') ? 'accept' : decisions[0]
   const focused = useRef<HTMLButtonElement>(null)
   const card = useRef<HTMLDivElement>(null)
-  // The call in one line up front; how it runs, the agent's reasons and
+  // Keep the target visible. How it runs, the agent's reasons and
   // the rule "always" would save are one step further (PRODUCT.md, 0).
   const subject = approval.subject?.(call)
+  const folder = call.kind === 'file' ? call.change.path.slice(0, call.change.path.lastIndexOf('/') + 1) : undefined
+  const detailLabel = call.kind === 'file' ? m.requests.approval.viewChanges : m.requests.approval.details
   const consequence = fullAccess ? m.requests.approval.fullAccessConsequence : approval.consequence?.(m, call)
   const always = decisions.includes('acceptAlways')
   const folded = !!subject || always || !!exec?.justification
@@ -74,7 +76,7 @@ export function ApprovalCard({ request }: { request: Extract<PendingRequest, { k
       size="md"
       variant={variant(d)}
       // On the signal's field the quieter answers sit on the sheet's colour.
-      className={variant(d) === 'secondary' ? 'bg-canvas hover:bg-raised' : undefined}
+      className={cn(variant(d) === 'secondary' && 'bg-canvas hover:bg-raised', d === 'acceptAlways' && 'h-auto min-h-8 max-w-full py-1.5 wrap-anywhere whitespace-normal')}
       onClick={() => request.respond(d)}
     >
       {label(d)}
@@ -94,23 +96,32 @@ export function ApprovalCard({ request }: { request: Extract<PendingRequest, { k
               onClick={() => setDetails(!details)}
               className="flex items-center gap-1 rounded-lg text-ui font-medium text-fg-muted hover:text-fg focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
             >
-              {details ? m.requests.approval.hideDetails : m.requests.approval.details}
+              {details ? m.requests.approval.hideDetails : detailLabel}
               <ChevronDown size={14} aria-hidden className={cn('transition duration-160 ease-standard', details && 'rotate-180')} />
             </button>
           )
         }
         actions={decisions.filter((d) => d !== 'acceptAlways').map(answer)}
       >
-        {subject && <p className="selectable truncate rounded-xl bg-canvas px-3 py-2 font-mono text-ui text-fg">{subject}</p>}
-        {consequence && <p className="text-ui text-fg">{consequence}</p>}
-        {p.reason && <p className="selectable text-ui text-fg-muted">{p.reason}</p>}
+        {folder !== undefined ? (
+          folder && (
+            <div className="flex items-start gap-2 text-ui text-fg-muted">
+              <Folder size={16} className="mt-0.5 shrink-0" aria-hidden />
+              <span className="selectable min-w-0 wrap-anywhere whitespace-pre-wrap">{folder}</span>
+            </div>
+          )
+        ) : subject && (
+          <p className="selectable max-h-40 overflow-y-auto rounded-xl bg-canvas px-3 py-2 font-mono text-ui wrap-anywhere whitespace-pre-wrap text-fg">{subject}</p>
+        )}
+        {consequence && <p className="text-ui wrap-anywhere text-fg">{consequence}</p>}
+        {p.reason && <p className="selectable text-ui wrap-anywhere text-fg-muted">{p.reason}</p>}
         {/* What the call does, in its tool's words (web_fetch's URL), unless its view shows it already (a command, a diff). */}
         {p.content && !approval.showsContent && <p className="selectable text-ui break-all text-fg">{p.content}</p>}
         {!subject && <approval.Body call={call} params={p} />}
         {details && (
           <div className="flex flex-col gap-3">
             {subject && <approval.Body call={call} params={p} />}
-            {exec?.justification && <p className="selectable text-ui text-fg-muted">“{exec.justification}”</p>}
+            {exec?.justification && <p className="selectable text-ui wrap-anywhere text-fg-muted">“{exec.justification}”</p>}
             {always && (
               <div className="flex flex-wrap items-center gap-2">
                 {answer('acceptAlways')}
@@ -118,7 +129,7 @@ export function ApprovalCard({ request }: { request: Extract<PendingRequest, { k
                   <span className="flex flex-wrap items-center gap-1 text-small text-fg-muted">
                     <span className="mr-1">{p.escalated ? m.requests.approval.alwaysAddsEscalate : m.requests.approval.alwaysAdds}</span>
                     {rules.map((r) => (
-                      <code key={r} className="selectable rounded-sm bg-canvas px-1.5 py-0.5 font-mono text-small">
+                      <code key={r} className="selectable max-w-full rounded-sm bg-canvas wrap-anywhere px-1.5 py-0.5 font-mono text-small">
                         {r}
                       </code>
                     ))}

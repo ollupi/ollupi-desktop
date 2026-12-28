@@ -1,81 +1,85 @@
-// The tools the agents have built in, from ollupi and this app's browser,
-// listed under each agent whose role keeps them (ToolDescriptor.roles) and
-// grouped by what they let it do, a card each: each group says so in a line, and opens
-// into its tools with the names permission rules use and the hints ollupi
-// uses for permissions (tools.Annotations), worded for a person. MCP
-// servers' tools are listed under their servers.
-
 import type { Annotations, ToolDescriptor } from '@ollupi/protocol'
-import { Badge, ClampText, cn, Details } from '@ollupi/ui'
+import { Badge, ClampText } from '@ollupi/ui'
+import { BookOpen, Brain, CalendarClock, ChevronDown, ChevronRight, ClipboardList, FileText, Folder, Globe, MessageSquare, Monitor, Search, Users, Waypoints, Wrench } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { agentsOf, skillAgents, type SkillAgent } from '../../../../shared/ipc'
 import type { ToolCatalog } from '../../domains/mcp'
 import { useT, type Messages } from '../../i18n'
-import { AgentSection } from './AgentSection'
+import { AgentNames, forAgent, type Audience } from './AgentFilter'
 
 /** The providers ollupi and this app register, in the order a person meets
  * what they do; one not listed here keeps its own name, after these. */
 const order = ['workspace', 'web', 'browser', 'plan', 'user_input', 'subagents', 'hub', 'memory', 'skills', 'cron', 'context', 'tool_registry', 'deferred_tools']
 type Known = keyof Messages['capabilities']['groups']
-type Groups = [provider: string, tools: ToolDescriptor[]][]
-
-export function ToolsSection({ tools, servers }: ToolCatalog) {
-  const byAgent = useMemo(() => {
-    const rank = (p: string) => (order.includes(p) ? order.indexOf(p) : order.length)
-    return skillAgents.map((agent): [SkillAgent, Groups] => {
-      const groups = new Map<string, ToolDescriptor[]>()
-      for (const t of tools) if (!servers.some((s) => s.name === t.provider) && agentsOf(t.roles).includes(agent)) groups.set(t.provider, [...(groups.get(t.provider) ?? []), t])
-      return [agent, [...groups].sort(([a], [b]) => rank(a) - rank(b))]
-    })
-  }, [tools, servers])
-
-  return byAgent.map(([agent, groups]) => (
-    <AgentSection key={agent} agent={agent} count={groups.reduce((n, [, list]) => n + list.length, 0)}>
-      <ToolGroups groups={groups} />
-    </AgentSection>
-  ))
+const icons: Record<Known, typeof Wrench> = {
+  workspace: Folder, web: Globe, browser: Monitor, plan: ClipboardList, user_input: MessageSquare,
+  subagents: Users, hub: Waypoints, memory: Brain, skills: BookOpen, cron: CalendarClock,
+  context: FileText, tool_registry: Search, deferred_tools: Wrench,
 }
 
-function ToolGroups({ groups }: { groups: Groups }) {
+export function ToolsSection({ tools, servers, agent }: ToolCatalog & { agent: Audience }) {
   const m = useT()
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
-  const toggle = (provider: string, open: boolean) =>
-    setOpened((was) => new Set(open ? [...was, provider] : [...was].filter((p) => p !== provider)))
+  const groups = useMemo(() => {
+    const rank = (p: string) => (order.includes(p) ? order.indexOf(p) : order.length)
+    const grouped = new Map<string, ToolDescriptor[]>()
+    const external = new Set(servers.map((s) => s.name))
+    for (const t of forAgent(tools, agent)) {
+      if (external.has(t.provider)) continue
+      const group = grouped.get(t.provider)
+      if (group) group.push(t)
+      else grouped.set(t.provider, [t])
+    }
+    return [...grouped].sort(([a], [b]) => rank(a) - rank(b))
+  }, [tools, servers, agent])
+  if (!groups.length) return <p className="text-ui text-fg-muted">{m.capabilities.noTools}</p>
   return (
-    // Filled row by row, two to a row where the column is wide enough, the
-    // cards of a row as tall as each other. A group opened takes a row of its
-    // own, so its list never leaves the card beside it alone in a tall row;
-    // the next ones close up behind it.
-    <ul className="grid grid-flow-row-dense gap-2.5 @3xl/page:grid-cols-2">
-      {groups.map(([provider, list]) => {
-        const group = (m.capabilities.groups as Record<string, { name: string; about: string } | undefined>)[provider as Known]
-        return (
-          <li key={provider} className={cn('flex min-w-0 flex-col gap-1 rounded-2xl bg-surface px-5 py-3.5', opened.has(provider) && '@3xl/page:col-span-2')}>
-            <span className="text-ui font-medium text-fg">{group?.name ?? provider}</span>
-            {group && <p className="text-small text-fg-muted">{group.about}</p>}
-            <Details
-              open={opened.has(provider)}
-              onToggle={(open) => toggle(provider, open)}
-              summary={<span className="text-small text-fg-subtle">{m.capabilities.toolCount(list.length)}</span>}
-            >
-              <ul className="mt-2 flex flex-col gap-3">
-                {list.map((t) => (
-                  <li key={t.name} className="flex flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <code className="font-mono text-small text-fg">{t.name}</code>
-                      <Hints annotations={t.annotations} />
-                    </div>
-                    {t.description && (
-                      <ClampText text={t.description} lines={2} more={m.common.showAll} less={m.common.showLess} className="max-w-prose text-small text-fg-muted" />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </Details>
-          </li>
-        )
-      })}
+    <ul className="management-card divide-y divide-line">
+      {groups.map(([provider, list]) => <ToolGroup key={provider} provider={provider} list={list} />)}
     </ul>
+  )
+}
+
+function ToolGroup({ provider, list }: { provider: string; list: ToolDescriptor[] }) {
+  const m = useT()
+  const [open, setOpen] = useState(false)
+  const key = Object.hasOwn(icons, provider) ? provider as Known : undefined
+  const group = key && m.capabilities.groups[key]
+  const Icon = key ? icons[key] : Wrench
+  const Chevron = open ? ChevronDown : ChevronRight
+  return (
+    <li>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center gap-3 rounded-xl px-5 py-3 text-left hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
+      >
+        <Icon size={17} className="shrink-0 text-ink" aria-hidden />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-ui font-semibold wrap-anywhere text-fg">{group?.name ?? provider}</span>
+          {group && <span className="text-small text-fg-muted">{group.about}</span>}
+        </span>
+        <span className="flex shrink-0 items-center gap-2 text-small text-fg-muted tabular-nums">
+          {m.capabilities.toolCount(list.length)}
+          <Chevron size={14} aria-hidden />
+        </span>
+      </button>
+      {open && (
+        <ul className="mx-4 mb-3 flex flex-col gap-4 rounded-lg bg-surface p-4">
+          {list.map((t) => (
+            <li key={t.name} className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="selectable font-mono text-small wrap-anywhere text-fg">{t.name}</code>
+                <Hints annotations={t.annotations} />
+              </div>
+              {t.description && (
+                <ClampText text={t.description} lines={2} more={m.common.showAll} less={m.common.showLess} className="max-w-prose text-small text-fg-muted" />
+              )}
+              <AgentNames roles={t.roles} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
   )
 }
 

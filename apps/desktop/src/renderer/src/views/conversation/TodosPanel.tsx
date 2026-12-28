@@ -7,14 +7,16 @@
 // todo came to (its result) is the Super Agent's to write when it checks
 // the work.
 
+import { needsUser } from '@ollupi/core'
 import type { TodoRow } from '@ollupi/protocol'
 import { cn, EmptyState, IconButton, ListSkeleton, Picker, type PickerOption } from '@ollupi/ui'
-import { ArrowUpRight, Check, Circle, CircleCheck, CircleDot, ListTodo, MessagesSquare, RotateCcw, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ArrowUpRight, Circle, CircleCheck, CircleDot, CircleX, ListFilter, ListTodo, MessagesSquare, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { openThread } from '../../domains/conversation'
 import { useThreadRow, useThreads } from '../../domains/threads'
 import { assignTodo, completeTodo, dropTodo, ended, nest, reopenTodo, type TodoNode, useTodos } from '../../domains/todos'
 import { useWorkspace, useWorkspaces } from '../../domains/workspaces'
+import { useConnection } from '../../gateway/connection'
 import { useLocale, useT } from '../../i18n'
 import { threadTitle, workspaceName } from '../../i18n/format'
 import { ThreadIndicator } from '../common/ThreadIndicator'
@@ -25,6 +27,9 @@ export function TodosPanel() {
   const t = useT().conversation.todos
   const list = useTodos((s) => s.list)
   const error = useTodos((s) => s.error)
+  const online = useConnection((s) => s.gateway === 'connected')
+  const [onlyWaiting, setOnlyWaiting] = useState(false)
+  const threads = useThreads((s) => s.list)
   const more = useTodos((s) => s.more)
   // Handed out or only pointed at a conversation: either way a conversation
   // is where it is worked on, so it is no longer unassigned.
@@ -32,27 +37,60 @@ export function TodosPanel() {
   const handed = (list ?? []).filter((todo) => todo.status === 'handed' || (todo.status === 'open' && !!todo.threadId))
   const finished = (list ?? []).filter(ended)
 
+  const waitingIds = useMemo(() => new Set(threads.filter((row) => needsUser(row.status)).map((row) => row.id)), [threads])
+  const waiting = handed.filter((todo) => todo.threadId && waitingIds.has(todo.threadId))
+  const filtering = onlyWaiting && waiting.length > 0
+  // Once the last request is answered, later requests should not reapply the filter.
+  useEffect(() => {
+    if (!waiting.length) setOnlyWaiting(false)
+  }, [waiting.length])
+
   return (
-    <SidePanel panel="todos" title={t.title} closeLabel={t.close}>
+    <SidePanel
+      panel="todos"
+      title={t.title}
+      closeLabel={t.close}
+      actions={waiting.length > 0 && !error && (
+        <button
+          type="button"
+          aria-pressed={filtering}
+          onClick={() => setOnlyWaiting(!filtering)}
+          className={cn(
+            'flex h-7 items-center gap-1 rounded-lg px-2 text-small font-medium tabular-nums hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none',
+            filtering ? 'bg-ink text-ink-fg hover:bg-ink' : 'text-fg-muted',
+          )}
+        >
+          <ListFilter size={14} aria-hidden />
+          {filtering ? t.showAll : t.waiting(waiting.length)}
+        </button>
+      )}
+    >
       <div className="flex flex-col gap-5">
+        {!online && <p role="status" className="px-1 text-small text-fg-muted">{t.offline}</p>}
         {error ? (
           // A list that could not be read says why, rather than looking empty.
-          <p className="px-1 text-small text-fg-muted">{t.loadFailed(error)}</p>
+          <p className="px-1 text-small text-danger [overflow-wrap:anywhere]">{t.loadFailed(error)}</p>
         ) : list === undefined ? (
           // Read beside the window: the shape of what is coming.
-          <ListSkeleton rows={3} row="h-14 rounded-xl" />
+          online && <ListSkeleton rows={3} row="h-14 rounded-xl" />
         ) : list.length === 0 ? (
           <EmptyState size="panel" icon={<ListTodo size={20} />} title={t.emptyTitle}>
             {t.empty}
           </EmptyState>
         ) : (
           <>
-            <Group title={t.inProgress} todos={handed} />
-            <Group title={t.unassigned} todos={open} />
+            {filtering ? (
+              <Group title={t.needsYou} todos={waiting} />
+            ) : (
+              <>
+                <Group title={t.inProgress} todos={handed} />
+                <Group title={t.unassigned} todos={open} />
+              </>
+            )}
             {more && <p className="px-1 text-small text-fg-subtle">{t.moreShown}</p>}
           </>
         )}
-        <Archive todos={finished} />
+        {!error && !filtering && <Archive todos={finished} />}
       </div>
     </SidePanel>
   )
@@ -64,11 +102,11 @@ function Group({ title, todos }: { title?: string; todos: TodoRow[] }) {
   const tree = useMemo(() => nest(todos), [todos])
   if (todos.length === 0) return null
   return (
-    <section className="flex flex-col gap-1.5">
+    <section className="flex flex-col gap-2">
       {title && (
         // The count sits beside the name it counts: across a wide panel, a
         // count at the far edge reads as a number about something else.
-        <h3 className="flex items-baseline gap-1.5 px-1 text-small font-medium text-fg-subtle">
+        <h3 className="flex items-baseline gap-2 px-1 text-small font-semibold text-fg-muted">
           <span>{title}</span>
           <span className="tabular-nums">{todos.length}</span>
         </h3>
@@ -82,75 +120,60 @@ function Group({ title, todos }: { title?: string; todos: TodoRow[] }) {
   )
 }
 
-/** A todo in two lines at most: its checkbox and what it is, with its
- * actions on the right when it is pointed at or focused; then its project,
- * the todo it belongs to when that one is drawn elsewhere, its note, what it
- * came to and the conversation working on it. A finished one reads quieter;
- * a dropped one is struck through. Its parts follow, indented along a guide
- * line from its checkbox, as a subagent's timeline is. */
+/** Keep actions in their own space so focusing a row never hides the title.
+ * Project and thread share a line. Notes and outcomes get the full width. */
 function TodoItem({ node: { todo, children }, nested }: { node: TodoNode; nested?: boolean }) {
-  const m = useT()
-  const t = m.conversation.todos
+  const t = useT().conversation.todos
+  const online = useConnection((s) => s.gateway === 'connected')
   const finished = ended(todo)
-  // A parent drawn in this block has the todo under it already.
   const parent = useTodos((s) => (todo.parentId && !nested ? s.list?.find((p) => p.id === todo.parentId) : undefined))
-  const detail = todo.workspaceId || parent || todo.notes || todo.result || todo.threadId
+  const dropped = todo.status === 'dropped'
+  const action = finished ? t.reopen : t.done
+  const Icon = dropped ? CircleX : finished ? CircleCheck : todo.status === 'handed' ? CircleDot : Circle
+
   return (
-    <li className={cn('flex min-w-0 flex-col', nested ? 'pt-1.5' : 'py-2.5')}>
-      <div className="group relative flex min-w-0 flex-col gap-1 pr-2.5 pl-2">
-        <div className="flex min-h-6 min-w-0 items-center gap-1.5">
+    <li className={cn('flex min-w-0 flex-col', nested ? 'pt-2' : 'py-2')}>
+      <div className="group flex min-w-0 flex-col gap-1 px-2">
+        <div className="flex min-w-0 items-start gap-1">
           <button
             type="button"
-            aria-label={finished ? t.reopen : t.done}
+            disabled={!online}
+            aria-label={`${action} · ${todo.title}`}
+            title={action}
             onClick={() => void (finished ? reopenTodo(todo) : completeTodo(todo))}
-            className="flex size-6 shrink-0 items-center justify-center rounded-full text-fg-subtle transition duration-100 ease-standard hover:bg-hover hover:text-fg focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
+            className="flex size-7 shrink-0 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-hover hover:text-fg focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none disabled:opacity-50"
           >
-            {finished ? (
-              <CircleCheck size={14} aria-hidden />
-            ) : todo.status === 'handed' ? (
-              <CircleDot size={14} className="text-fg" aria-hidden />
-            ) : (
-              <Circle size={14} aria-hidden />
-            )}
+            <Icon size={16} aria-hidden />
           </button>
-          <span className={cn('line-clamp-2 min-w-0 flex-1 text-ui break-words', finished ? 'text-fg-muted' : 'font-medium text-fg', todo.status === 'dropped' && 'line-through')}>
+          <span title={todo.title} className={cn('my-1 line-clamp-2 min-w-0 flex-1 text-ui [overflow-wrap:anywhere]', finished ? 'text-fg-muted' : 'font-semibold text-fg', dropped && 'line-through')}>
             {todo.title}
           </span>
-          {todo.status === 'dropped' && <span className="shrink-0 text-small text-fg-subtle">{t.dropped}</span>}
-          {/* Over the row rather than in it, so the text does not shift; kept
-              while the assign picker is open, whose trigger lives here. */}
-          <div className="absolute top-0 right-2.5 hidden h-6 items-center rounded-lg bg-surface pl-1 group-focus-within:flex group-hover:flex has-[[aria-expanded=true]]:flex">
-            {finished ? (
-              <IconButton label={t.reopen} size="sm" onClick={() => void reopenTodo(todo)}>
-                <RotateCcw size={14} />
+          {dropped && <span className="mt-1 shrink-0 text-small text-fg-subtle">{t.dropped}</span>}
+          {!finished && online && (
+            <div className="flex shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100">
+              <Assign todo={todo} />
+              <IconButton label={t.drop} size="sm" onClick={() => void dropTodo(todo)}>
+                <X size={14} />
               </IconButton>
-            ) : (
-              <>
-                <IconButton label={t.done} size="sm" onClick={() => void completeTodo(todo)}>
-                  <Check size={14} />
-                </IconButton>
-                <IconButton label={t.drop} size="sm" onClick={() => void dropTodo(todo)}>
-                  <X size={14} />
-                </IconButton>
-                <Assign todo={todo} />
-              </>
-            )}
-          </div>
-        </div>
-        {detail && (
-          <div className="flex min-w-0 items-start gap-2 pl-9.5">
-            {todo.workspaceId && <Project id={todo.workspaceId} />}
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              {parent && <p className="truncate text-small text-fg-subtle">{t.under(parent.title)}</p>}
-              {todo.notes && <p className="line-clamp-2 text-small break-words text-fg-muted">{todo.notes}</p>}
-              {todo.result && <p className="line-clamp-2 text-small break-words text-fg-subtle">{t.resultOf(todo.result)}</p>}
             </div>
-            {todo.threadId && <Conversation id={todo.threadId} />}
+          )}
+        </div>
+        {(parent || todo.notes || todo.result || todo.workspaceId || todo.threadId) && (
+          <div className="flex min-w-0 flex-col gap-1 pl-8">
+            {(todo.workspaceId || todo.threadId) && (
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+                {todo.workspaceId && <Project id={todo.workspaceId} />}
+                {todo.threadId && <Conversation id={todo.threadId} />}
+              </div>
+            )}
+            {parent && <p title={parent.title} className="truncate text-small text-fg-subtle">{t.under(parent.title)}</p>}
+            {todo.notes && <p title={todo.notes} className="line-clamp-2 text-small text-fg-muted [overflow-wrap:anywhere]">{todo.notes}</p>}
+            {todo.result && <p className="selectable text-small text-fg-muted [overflow-wrap:anywhere]">{t.resultOf(todo.result)}</p>}
           </div>
         )}
       </div>
       {children.length > 0 && (
-        <ul className="ml-5 border-l border-line">
+        <ul className="ml-5.5 border-l border-line-strong">
           {children.map((child) => (
             <TodoItem key={child.todo.id} node={child} nested />
           ))}
@@ -167,8 +190,8 @@ function Project({ id }: { id: string }) {
   const area = useAreaClass(id)
   if (!workspace) return null
   return (
-    <span className={cn('flex h-5 max-w-28 shrink-0 items-center rounded-full px-2 text-caption text-fg', area)}>
-      <span className="truncate">{workspaceName(m, workspace)}</span>
+    <span className={cn('flex h-5 min-w-0 max-w-28 items-center rounded-full px-2 text-caption text-fg', area)}>
+      <span title={workspaceName(m, workspace)} className="truncate">{workspaceName(m, workspace)}</span>
     </span>
   )
 }
@@ -204,7 +227,7 @@ function Assign({ todo }: { todo: TodoRow }) {
       value={todo.threadId ?? ''}
       options={options}
       onChange={(id) => void assignTodo(todo, id)}
-      className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-fg-muted transition duration-100 ease-standard hover:bg-hover hover:text-fg focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
+      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-fg-muted transition duration-100 ease-standard hover:bg-hover hover:text-fg focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
       filter={options.length > 1 ? { placeholder: t.filterThreads, empty: t.noMatch } : undefined}
     >
       <MessagesSquare size={14} aria-hidden />
@@ -219,7 +242,7 @@ function Conversation({ id }: { id: string }) {
   const row = useThreadRow(id)
   const name = row ? threadTitle(m, row) : m.conversation.tool.openSubagent
   return (
-    <span className="flex shrink-0 items-center gap-1">
+    <span className="ml-auto flex shrink-0 items-center gap-1">
       {row && <ThreadIndicator thread={row} />}
       <IconButton label={m.conversation.todos.openThread(name)} size="sm" onClick={() => void openThread(id)}>
         <ArrowUpRight size={14} />
@@ -239,9 +262,9 @@ function Archive({ todos }: { todos: TodoRow[] }) {
   if (months.length === 0) return null
   const shown = month ? todos.filter((todo) => monthOf(todo) === month) : []
   return (
-    <section className="flex flex-col gap-1.5">
-      <h3 className="px-1 text-small font-medium text-fg-subtle">{t.archive}</h3>
-      <div className="flex flex-wrap gap-1.5">
+    <section className="flex flex-col gap-2">
+      <h3 className="px-1 text-small font-semibold text-fg-muted">{t.archive} <span className="ml-1 tabular-nums">{todos.length}</span></h3>
+      <div className="flex flex-wrap gap-2">
         {months.map((mo) => (
           <button
             key={mo}

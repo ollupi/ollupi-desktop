@@ -23,6 +23,7 @@ import { ModelPicker } from './ModelPicker'
 import { PermissionsPanel } from './PermissionsPanel'
 import { PanelLeaving } from './SidePanel'
 import { usePanelTransition } from './usePanelTransition'
+import { TasksPanel } from './TasksPanel'
 import { TodosPanel } from './TodosPanel'
 import { TimelineView } from './TimelineView'
 import { useWaitingOutOfView } from './useWaitingOutOfView'
@@ -242,6 +243,7 @@ export function ConversationScreen({ threadId }: { threadId: string }) {
         {shown && workspace && <WorkspacePanel workspace={workspace} environment={environment ?? fallback} />}
         {shown === 'todos' && hub && workspace && <TodosPanel />}
         {shown === 'permissions' && thread && !reporting && <PermissionsPanel thread={thread} />}
+        {shown === 'tasks' && <TasksPanel timeline={timeline} />}
         {shown === 'context' && <ContextPanel timeline={timeline} />}
       </PanelLeaving.Provider>
     </div>

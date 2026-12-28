@@ -5,7 +5,7 @@
 // environment/changed from then on, each change applied when it is newer
 // than the list (seq). The providers come with the list and do not change.
 
-import type { EnvironmentChangedNotification, EnvironmentRow, SandboxProviderRow } from '@ollupi/protocol'
+import type { EnvironmentChangedNotification, EnvironmentRow, SandboxProviderRow, ThreadRow, WorkspaceRow } from '@ollupi/protocol'
 import { create } from 'zustand'
 import { gateway } from '../gateway/connection'
 import type { Domain } from '../gateway/domain'
@@ -77,6 +77,22 @@ export function listedEnvironments(
 
 export function providerName(provider: string, providers: readonly SandboxProviderRow[]): string {
   return providers.find((p) => p.id === provider)?.name ?? provider
+}
+
+/** A lower bound only: history is paginated. Like EnvironmentInUse on the
+ * server, a scratch workspace alone does not pin its environment, but a
+ * thread there does. The server always makes the final decision. */
+export function knownUsedEnvironments(
+  workspaces: readonly Pick<WorkspaceRow, 'id' | 'kind' | 'environmentId'>[],
+  threads: readonly Pick<ThreadRow, 'workspaceId' | 'environmentId'>[],
+): Set<string> {
+  const homes = new Map(workspaces.map((w) => [w.id, w.environmentId]))
+  const used = new Set(workspaces.filter((w) => w.kind !== 'scratch').map((w) => w.environmentId))
+  for (const thread of threads) {
+    const id = thread.environmentId ?? homes.get(thread.workspaceId)
+    if (id) used.add(id)
+  }
+  return used
 }
 
 /** Names another place conversations can run: a new sandbox of provider,

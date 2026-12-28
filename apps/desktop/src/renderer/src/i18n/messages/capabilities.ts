@@ -3,19 +3,24 @@
 
 export const en = {
   title: 'Capabilities',
+  all: 'All agents',
+  filter: 'Filter by agent',
+  serverDetails: 'Connection and tools',
+  skillCount: (n: number) => n === 1 ? '1 skill' : `${n} skills`,
+  serverCount: (n: number) => n === 1 ? '1 server' : `${n} servers`,
+  noTools: 'No built-in tools for this selection.',
   tabs: {
     skills: {
       label: 'Skills',
-      description:
-        'A skill is a written way of doing one kind of task, such as “write the weekly report in our template”. It reads every skill’s summary and picks one up by itself when it fits.',
+      description: 'Ollupi picks a skill when its description matches your task.',
     },
     mcp: {
       label: 'MCP',
-      description: 'MCP servers connect it to other apps and services, such as GitHub or Notion, so it can use them too.',
+      description: 'Connect external services and check their status here.',
     },
     tools: {
       label: 'Built-in tools',
-      description: 'What it can do out of the box, by kind. Open a group to see its tools by the names permission rules use.',
+      description: 'Expand a group to see tool names and what each tool can change.',
     },
   },
   /** The built-in tool groups, by the provider ollupi or this app names. */
@@ -36,25 +41,31 @@ export const en = {
   },
   toolCount: (n: number) => (n === 1 ? '1 tool' : `${n} tools`),
   /** Under an agent given none of the profile's skills. */
-  noSkills: 'No skills given to it yet.',
+  noSkills: 'No skills assigned to this agent.',
   /** Under an agent whose role keeps no MCP server's tools. */
-  noMcp: 'Can’t use MCP servers.',
+  noMcp: 'No MCP servers available to this agent.',
 }
 
 export const zh: typeof en = {
   title: '能力',
+  all: '全部 agent',
+  filter: '按 agent 筛选',
+  serverDetails: '连接信息与工具',
+  skillCount: (n) => `${n} 个技能`,
+  serverCount: (n) => `${n} 台服务器`,
+  noTools: '当前范围没有内置工具。',
   tabs: {
     skills: {
       label: '技能',
-      description: '技能是写好的一种做事方法，比如“按公司模板写周报”。它看得到每个技能的简介，用得上时会自己拿出来用。',
+      description: 'Ollupi 会根据技能简介，选择适合当前任务的做法。',
     },
     mcp: {
       label: 'MCP',
-      description: 'MCP 服务器把它接到别的应用和服务上，比如 GitHub、Notion，让它也能用这些。',
+      description: '连接外部服务，查看连接状态和可用工具。',
     },
     tools: {
       label: '内置工具',
-      description: '它本来就会做的事，按用途分组。点开一组，能看到每个工具在权限规则里的名字。',
+      description: '展开分组，查看工具在权限规则中的名称和可能产生的影响。',
     },
   },
   groups: {
@@ -73,6 +84,6 @@ export const zh: typeof en = {
     deferred_tools: { name: '载入工具', about: '用到一个工具时才把它载入，没用到的不占地方。' },
   },
   toolCount: (n) => `${n} 个工具`,
-  noSkills: '还没有给它的技能。',
-  noMcp: '用不了 MCP 服务器。',
+  noSkills: '这个 agent 还没有分配到技能。',
+  noMcp: '这个 agent 没有可用的 MCP 服务器。',
 }

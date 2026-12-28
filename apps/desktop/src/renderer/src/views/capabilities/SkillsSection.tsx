@@ -1,6 +1,4 @@
-// The capabilities screen's skills: the profile's skills, listed under each
-// agent given them. A skill is one, however many agents have it, and is
-// listed under each of them; what is done to it is done for all of them.
+// A skill belongs to the profile. Editing it affects every assigned agent.
 // ollupi checks every change with its own rules, and the agents read their
 // skills on each step, so a change applies without a restart.
 
@@ -8,12 +6,12 @@ import type { SkillRow } from '@ollupi/protocol'
 import { Badge, Button, Callout, Checkbox, Details, Dialog, EmptyState, Field, IconButton, Input, ListSkeleton, Loader, Textarea } from '@ollupi/ui'
 import { Ellipsis, FolderInput, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { agentsOf, skillAgents, type SkillAgent } from '../../../../shared/ipc'
+import { skillAgents, type SkillAgent } from '../../../../shared/ipc'
 import { importFolder, nameError, readSkill, removeSkill, saveSkill, useSkills, type SkillChange, type SkillFields } from '../../domains/skills'
 import { useT } from '../../i18n'
 import { desktop } from '../../platform/desktop'
 import { Wolf } from '../common/wolf/Wolf'
-import { AgentSection, None } from './AgentSection'
+import { AgentNames, forAgent, type Audience } from './AgentFilter'
 
 /** The dialog open on a skill: a new one, one read from a folder, or one
  * the profile has. */
@@ -21,7 +19,7 @@ type Editing = { kind: 'new' } | { kind: 'import'; fields: SkillFields; skipped:
 
 const blank: SkillFields = { name: '', description: '', instructions: '', agents: ['main'], files: [] }
 
-export function SkillsSection() {
+export function SkillsSection({ agent, online }: { agent: Audience; online: boolean }) {
   const m = useT()
   const s = m.skills.screen
   const list = useSkills((x) => x.list)
@@ -38,18 +36,19 @@ export function SkillsSection() {
     if (confirm(m.skills.skill.confirmRemove(skill.name))) void removeSkill(skill.name)
   }
   const close = () => setEditing(undefined)
+  const shown = forAgent(list ?? [], agent)
   const taken = list?.map((x) => x.name) ?? []
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Button icon={<Plus size={14} />} onClick={() => setEditing({ kind: 'new' })}>
+        {list && <h2 className="mr-auto text-title">{m.capabilities.skillCount(shown.length)}</h2>}
+        <Button disabled={!online} variant="primary" icon={<Plus size={14} />} onClick={() => setEditing({ kind: 'new' })}>
           {s.newSkill}
         </Button>
-        <Button variant="ghost" icon={<FolderInput size={14} />} loading={busy} onClick={() => void importing()}>
+        <Button disabled={!online} title={s.importHint} variant="ghost" icon={<FolderInput size={14} />} loading={busy} onClick={() => void importing()}>
           {s.import}
         </Button>
-        <span className="text-small text-fg-subtle">{s.importHint}</span>
       </div>
       {!list ? (
         <div role="status" aria-label={s.loading}>
@@ -59,23 +58,14 @@ export function SkillsSection() {
         <EmptyState icon={<Wolf pose="rest" className="size-16" />} title={s.empty}>
           {s.emptyHint}
         </EmptyState>
+      ) : shown.length === 0 ? (
+        <p className="text-ui text-fg-muted">{m.capabilities.noSkills}</p>
       ) : (
-        skillAgents.map((agent) => {
-          const own = list.filter((x) => agentsOf(x.roles).includes(agent))
-          return (
-            <AgentSection key={agent} agent={agent} count={own.length}>
-              {own.length === 0 ? (
-                <None>{m.capabilities.noSkills}</None>
-              ) : (
-                <ul className="grid grid-cols-[repeat(auto-fill,minmax(17.5rem,1fr))] gap-2.5">
-                  {own.map((x) => (
-                    <SkillCard key={x.name} skill={x} onEdit={() => setEditing({ kind: 'edit', name: x.name })} onRemove={() => remove(x)} />
-                  ))}
-                </ul>
-              )}
-            </AgentSection>
-          )
-        })
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-3">
+          {shown.map((x) => (
+            <SkillCard key={x.name} skill={x} online={online} onEdit={() => setEditing({ kind: 'edit', name: x.name })} onRemove={() => remove(x)} />
+          ))}
+        </ul>
       )}
       {editing?.kind === 'new' && <SkillDialog title={m.skills.dialog.newTitle} initial={blank} taken={taken} onClose={close} />}
       {editing?.kind === 'import' && (
@@ -90,39 +80,41 @@ export function SkillsSection() {
  * name, the description it decides from whether to use the skill, and
  * which agents have it. The whole card opens the skill to edit; the rest is
  * in its menu. */
-function SkillCard({ skill, onEdit, onRemove }: { skill: SkillRow; onEdit(): void; onRemove(): void }) {
+function SkillCard({ skill, online, onEdit, onRemove }: { skill: SkillRow; online: boolean; onEdit(): void; onRemove(): void }) {
   const t = useT().skills
   const m = t.skill
   const menu = async () => {
     if ((await desktop.contextMenu([{ id: 'remove', label: m.remove }])) === 'remove') onRemove()
   }
   return (
-    <li className="group relative flex min-w-0 flex-col gap-1 rounded-2xl bg-surface px-4.5 pt-3 pb-4">
+    <li className="management-card group relative flex min-w-0 flex-col gap-1 px-4 py-3">
       {/* Under the text rather than around it: a button may not hold the menu's button. */}
       <button
         type="button"
+        disabled={!online}
+        title={skill.name}
         aria-label={m.edit(skill.name)}
         onClick={onEdit}
         className="absolute inset-0 rounded-[inherit] transition-colors duration-100 ease-standard hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
       />
       <div className="pointer-events-none relative flex min-w-0 items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-ui font-semibold text-fg">{skill.name}</span>
+        <span className="min-w-0 flex-1 wrap-anywhere text-ui font-semibold text-fg">{skill.name}</span>
         {/* The version, and in its place on hover the menu (DESIGN.md 3.6). */}
-        <span className="relative flex h-7 min-w-7 shrink-0 items-center justify-end">
+        <span className="relative flex h-7 max-w-1/3 min-w-7 shrink-0 items-center justify-end">
           {skill.version && (
-            <span className="group-focus-within:invisible group-hover:invisible">
+            <span className="truncate group-focus-within:invisible group-hover:invisible">
               <Badge>{m.version(skill.version)}</Badge>
             </span>
           )}
           <span className="pointer-events-auto absolute inset-y-0 right-0 hidden items-center group-focus-within:flex group-hover:flex">
-            <IconButton label={m.menu(skill.name)} size="sm" aria-haspopup="menu" onClick={() => void menu()}>
+            <IconButton disabled={!online} label={m.menu(skill.name)} size="sm" aria-haspopup="menu" onClick={() => void menu()}>
               <Ellipsis size={14} />
             </IconButton>
           </span>
         </span>
       </div>
       <p className="pointer-events-none relative line-clamp-3 text-ui [overflow-wrap:anywhere] text-fg-muted">{skill.description}</p>
-      <p className="pointer-events-none relative mt-1 truncate text-small text-fg-subtle">{m.agents(agentsOf(skill.roles).map((a) => t.agents[a].name))}</p>
+      <div className="pointer-events-none relative mt-auto pt-1"><AgentNames roles={skill.roles} /></div>
     </li>
   )
 }

@@ -5,7 +5,7 @@
 // conversations and coming back leaves the text where it was.
 
 import { AutoTextarea, Button, cn, IconButton, useTooltip } from '@ollupi/ui'
-import { ArrowUp, FileText, ListEnd, Paperclip, Square, X } from 'lucide-react'
+import { ArrowUp, ListEnd, Paperclip, Square, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { DraftAttachment } from '../../domains/attachments'
 import { addDraftFiles, removeDraftAttachment, sentDraft, setDraftText, useDraft, useDraftFocus } from '../../domains/drafts'
@@ -16,6 +16,7 @@ import { useConnection } from '../../gateway/connection'
 import { useLocale, useT } from '../../i18n'
 import { fileSize } from '../../i18n/format'
 import { RoamingWolf } from '../common/wolf/WolfCanvas'
+import { FileIcon, FileName } from './FileLabel'
 import type { TurnStatus } from './activity'
 
 interface ComposerProps {
@@ -38,7 +39,7 @@ interface ComposerProps {
 
 /** The two ways to send while a turn runs: into it, or after it. */
 const actionButton =
-  'flex h-9 items-center gap-1.5 rounded-lg px-4 text-ui font-semibold transition duration-100 ease-standard active:scale-95 focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none disabled:opacity-25'
+  'flex size-9 items-center justify-center gap-1 rounded-full @xl:w-auto @xl:rounded-lg @xl:px-3 text-ui font-semibold transition duration-100 ease-standard active:scale-95 focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none disabled:opacity-25'
 
 /** A choice on the box's toolbar (environment, workspace, model, approval
  * policy): a small button on the sheet's colour, set on the box's stone. */
@@ -75,9 +76,10 @@ export function Composer({ draft, placeholder, running, answering, wolfStatus, o
   const attach = (files: Iterable<File>) => addDraftFiles(draft, files)
   const detach = (id: string) => removeDraftAttachment(draft, id)
 
+  const blocked = (!text.trim() && attachments.length === 0) || sending || disabled || noModel
   const submit = async (mode: SendMode) => {
     const value = text.trim()
-    if ((!value && attachments.length === 0) || sending || disabled) return
+    if (blocked) return
     const owner = useConnection.getState().identity
     setSending(true)
     try {
@@ -93,7 +95,6 @@ export function Composer({ draft, placeholder, running, answering, wolfStatus, o
 
   const waiting = wolfStatus?.waiting
   const quiet = answering && !text && attachments.length === 0
-  const blocked = (!text.trim() && attachments.length === 0) || sending || disabled || noModel
 
   // A pasted image (a screenshot) is a file; pasted text stays text.
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -138,23 +139,23 @@ export function Composer({ draft, placeholder, running, answering, wolfStatus, o
         onDrop={onDrop}
         className={cn(
           // A container, so the toolbar can give way in order as the box narrows.
-          'composer-surface @container relative flex flex-col gap-2 rounded-2xl pt-3 pr-2.5 pb-2.5 pl-4 transition duration-160 ease-standard',
+          'composer-surface @container relative flex flex-col gap-2 rounded-2xl p-3 pl-4 transition duration-160 ease-standard',
           quiet ? 'bg-surface/90 hover:bg-surface focus-within:bg-surface' : 'bg-surface',
           running && !dragging && 'running-beam',
           dragging && 'ring-3 ring-focus',
         )}
       >
         {attachments.length > 0 && (
-          <ul aria-label={t.attachments} className="-mx-2 -mt-2 flex max-h-35 snap-y snap-mandatory scroll-pt-2 flex-wrap gap-3 overflow-y-auto px-2 pt-2 pb-2 [@media(max-height:700px)]:max-h-18">
+          <ul aria-label={t.attachments} className="grid max-h-26 snap-y snap-mandatory grid-cols-1 gap-2 overflow-y-auto @min-[25rem]:grid-cols-2 @min-[40rem]:grid-cols-3 [@media(max-height:700px)]:max-h-12">
             {attachments.map((a) => (
-              <li key={a.id} className="snap-start">
+              <li key={a.id} className="min-w-0 snap-start">
                 <AttachmentChip draft={a} onRemove={() => detach(a.id)} />
               </li>
             ))}
           </ul>
         )}
         {noModel && (
-          <div className="flex items-center gap-3 rounded-xl bg-canvas px-3.5 py-2 text-small text-fg-muted">
+          <div className="flex items-center gap-3 rounded-xl bg-canvas px-3 py-2 text-small text-fg-muted">
             <span className="min-w-0 flex-1">{t.noModel}</span>
             <Button size="sm" onClick={() => go({ kind: 'settings', tab: 'models' })}>
               {t.noModelAction}
@@ -173,8 +174,9 @@ export function Composer({ draft, placeholder, running, answering, wolfStatus, o
           onPaste={onPaste}
         />
         <div className="flex items-center gap-2">
-          <IconButton label={t.attach} disabled={disabled} className="size-8 bg-canvas" onClick={() => picker.current?.click()}>
-            <Paperclip size={14} />
+          <IconButton label={t.attach} disabled={disabled} className="h-8 min-w-8 gap-1 bg-canvas px-2" onClick={() => picker.current?.click()}>
+            <Paperclip size={16} />
+            {attachments.length > 2 && <span className="text-small tabular-nums">{attachments.length}</span>}
           </IconButton>
           <input
             ref={picker}
@@ -197,12 +199,12 @@ export function Composer({ draft, placeholder, running, answering, wolfStatus, o
               <button type="button" disabled={blocked} onClick={() => void submit('queue')} aria-label={t.queue} className={cn(actionButton, 'shrink-0 bg-canvas text-fg hover:text-fg-muted')} {...queueTip.trigger}>
                 <ListEnd size={14} />
                 {/* In a narrow box the two sends keep their icons and tooltips; the policy keeps its words. */}
-                <span className="hidden @2xl:inline">{t.queue}</span>
+                <span className="hidden @xl:inline">{t.queue}</span>
               </button>
               {queueTip.tooltip}
               <button type="button" disabled={blocked} onClick={() => void submit('steer')} aria-label={t.interject} className={cn(actionButton, 'shrink-0 bg-send text-send-fg hover:opacity-90')} {...interjectTip.trigger}>
                 <ArrowUp size={16} strokeWidth={2.25} />
-                <span className="hidden @2xl:inline">{t.interject}</span>
+                <span className="hidden @xl:inline">{t.interject}</span>
               </button>
               {interjectTip.tooltip}
             </>
@@ -231,25 +233,25 @@ function AttachmentChip({ draft, onRemove }: { draft: DraftAttachment; onRemove(
   const m = useT()
   const locale = useLocale((s) => s.locale)
   return (
-    <div className="group relative flex h-14 items-center gap-2 rounded-xl bg-canvas pr-3.5 pl-1" title={draft.file.name}>
+    <div className="flex h-12 items-center gap-2 rounded-xl bg-canvas px-2" title={draft.file.name}>
       {draft.preview ? (
-        <img src={draft.preview} alt={draft.file.name} className="size-12 rounded-lg object-cover" />
+        <img src={draft.preview} alt="" className="size-8 shrink-0 rounded-lg object-cover" />
       ) : (
-        <span className="flex size-12 items-center justify-center text-fg-subtle">
-          <FileText size={20} />
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface">
+          <FileIcon name={draft.file.name} size={18} />
         </span>
       )}
-      <span className="flex max-w-40 min-w-0 flex-col">
-        <span className="truncate text-small text-fg">{draft.file.name}</span>
-        <span className="text-small text-fg-subtle">{fileSize(locale, draft.file.size)}</span>
+      <span className="flex min-w-0 flex-1 flex-col text-small text-fg">
+        <FileName name={draft.file.name} />
+        <span className="text-fg-muted tabular-nums">{fileSize(locale, draft.file.size)}</span>
       </span>
       <button
         type="button"
         aria-label={m.conversation.composer.removeAttachment(draft.file.name)}
         onClick={onRemove}
-        className="absolute -top-2 -right-2 flex size-7 items-center justify-center rounded-full bg-raised text-fg-muted shadow-sm hover:text-fg focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
+        className="-mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-hover hover:text-fg focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
       >
-        <X size={12} />
+        <X size={14} />
       </button>
     </div>
   )

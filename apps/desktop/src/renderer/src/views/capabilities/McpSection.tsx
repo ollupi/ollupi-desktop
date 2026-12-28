@@ -1,26 +1,23 @@
-// The user's MCP servers beside how each is doing, listed under each agent
-// whose role keeps their tools (MCPServer.roles); an agent that keeps none
-// is told so. A server is one, however many agents have it. ollupi keeps
-// them and applies a change without a restart; what a server runs with is
-// kept as it is written.
-
+// One server can provide tools for several agents. Keep all names for edit validation.
 import type { MCPServer } from '@ollupi/protocol'
-import { Badge, Button, Dialog, Field, IconButton, Input, Select, Textarea } from '@ollupi/ui'
-import { Pencil, Plus, RotateCw, Trash2 } from 'lucide-react'
+import { Button, Details, Dialog, Field, IconButton, Input, Select, Textarea } from '@ollupi/ui'
+import { CircleAlert, CircleCheck, Clock, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { agentsOf, skillAgents } from '../../../../shared/ipc'
 import { nameError, removeServer, saveServer, type McpFields, type ToolCatalog } from '../../domains/mcp'
 import { useT, type Messages } from '../../i18n'
-import { AgentSection, None } from './AgentSection'
+import { AgentNames, forAgent, type Audience } from './AgentFilter'
 
-export function McpSection({ servers, tools, refresh }: ToolCatalog & { refresh(): void }) {
+export function McpSection({ servers, tools, agent, refresh }: ToolCatalog & { agent: Audience; refresh(): void }) {
   const m = useT()
+  const shown = forAgent(servers, agent)
+  const available = forAgent(tools, agent)
   const [editing, setEditing] = useState<{ name?: string }>()
 
   return (
     <>
-      <div className="flex gap-2">
-        <Button icon={<Plus size={14} />} onClick={() => setEditing({})}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto text-title">{m.capabilities.serverCount(shown.length)}</h2>
+        <Button variant="primary" icon={<Plus size={14} />} onClick={() => setEditing({})}>
           {m.settings.mcp.addServer}
         </Button>
         {servers.length > 0 && (
@@ -31,31 +28,22 @@ export function McpSection({ servers, tools, refresh }: ToolCatalog & { refresh(
       </div>
       {servers.length === 0 ? (
         <p className="text-ui text-fg-subtle">{m.settings.mcp.empty}</p>
+      ) : shown.length === 0 ? (
+        <p className="text-ui text-fg-muted">{m.capabilities.noMcp}</p>
       ) : (
-        skillAgents.map((agent) => {
-          const own = servers.filter((s) => agentsOf(s.roles).includes(agent))
-          return (
-            <AgentSection key={agent} agent={agent} count={own.length}>
-              {own.length === 0 ? (
-                <None>{m.capabilities.noMcp}</None>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {own.map((s) => (
-                    <ServerCard
-                      key={s.name}
-                      server={s}
-                      tools={tools.filter((t) => t.provider === s.name).map((t) => t.name)}
-                      onEdit={() => setEditing({ name: s.name })}
-                      onRemove={() => {
-                        if (confirm(m.settings.mcp.confirmRemove(s.name))) void removeServer(s.name)
-                      }}
-                    />
-                  ))}
-                </div>
-              )}
-            </AgentSection>
-          )
-        })
+        <ul className="management-card divide-y divide-line">
+          {shown.map((s) => (
+            <ServerCard
+              key={s.name}
+              server={s}
+              tools={available.filter((t) => t.provider === s.name).map((t) => t.name)}
+              onEdit={() => setEditing({ name: s.name })}
+              onRemove={() => {
+                if (confirm(m.settings.mcp.confirmRemove(s.name))) void removeServer(s.name)
+              }}
+            />
+          ))}
+        </ul>
       )}
       {editing && (
         <ServerDialog
@@ -72,61 +60,44 @@ export function McpSection({ servers, tools, refresh }: ToolCatalog & { refresh(
 }
 
 function ServerCard({ server: s, tools, onEdit, onRemove }: { server: MCPServer; tools: string[]; onEdit(): void; onRemove(): void }) {
-  const c = useT().settings.mcp.card
-  // Left out for a server not started yet: it starts when its tools are needed.
+  const m = useT()
+  const c = m.settings.mcp.card
   const status = s.status
   const keys = Object.keys((s.url ? s.headers : s.env) ?? {})
+  const StatusIcon = !status ? Clock : status.connected ? CircleCheck : CircleAlert
   return (
-    <div className="flex flex-col gap-2 rounded-2xl bg-surface px-5 py-3">
+    <li className="flex flex-col gap-2 px-5 py-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-ui font-medium text-fg">{s.name}</span>
-            <Badge>{s.url ? 'HTTP' : 'stdio'}</Badge>
-            {!status ? (
-              <Badge tone="warning">{c.notStarted}</Badge>
-            ) : status.connected ? (
-              <Badge tone="success">{c.connected(status.tools)}</Badge>
-            ) : (
-              <Badge tone="danger">{c.notConnected}</Badge>
-            )}
+          <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-ui font-semibold wrap-anywhere text-fg">{s.name}</span>
+            <span className={status && !status.connected ? 'inline-flex items-center gap-1 text-small text-danger' : 'inline-flex items-center gap-1 text-small text-fg-muted'}>
+              <StatusIcon size={14} aria-hidden />
+              {!status ? c.notStarted : status.connected ? c.connected(status.tools) : c.notConnected}
+            </span>
           </div>
-          <div className="selectable mt-1 font-mono text-small break-all text-fg-subtle">
-            {s.url ? s.url : [s.command, ...(s.args ?? [])].join(' ')}
+          <div className="flex items-center gap-3 text-small text-fg-subtle">
+            <span>{s.url ? 'HTTP' : 'stdio'}</span>
+            <AgentNames roles={s.roles} />
           </div>
-          {keys.length > 0 && (
-            <div className="mt-1 text-small text-fg-muted">
-              {s.url ? c.headers : c.env}: <span className="font-mono">{keys.join(', ')}</span>
-            </div>
-          )}
         </div>
-        <IconButton label={c.edit(s.name)} size="sm" onClick={onEdit}>
-          <Pencil size={14} />
-        </IconButton>
-        <IconButton label={c.remove(s.name)} size="sm" onClick={onRemove}>
-          <Trash2 size={14} />
-        </IconButton>
+        <div className="flex">
+          <IconButton label={c.edit(s.name)} size="sm" onClick={onEdit}><Pencil size={14} /></IconButton>
+          <IconButton label={c.remove(s.name)} className="hover:text-danger focus-visible:text-danger" size="sm" onClick={onRemove}><Trash2 size={14} /></IconButton>
+        </div>
       </div>
-      {status?.error && (
-        <pre className="selectable max-h-40 overflow-auto rounded-xl bg-canvas px-3.5 py-2.5 font-mono text-small whitespace-pre-wrap text-danger">
-          {status.error}
-        </pre>
-      )}
+      {status?.error && <pre className="selectable max-h-40 overflow-auto font-mono text-small wrap-anywhere whitespace-pre-wrap text-danger">{status.error}</pre>}
       {!!status?.skippedTools?.length && (
-        <p className="text-small text-fg-muted">
-          {c.skipped(<span className="font-mono">{status.skippedTools.join(', ')}</span>)}
-        </p>
+        <p className="text-small wrap-anywhere text-fg-muted">{c.skipped(<span className="font-mono">{status.skippedTools.join(', ')}</span>)}</p>
       )}
-      {tools.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {tools.map((t) => (
-            <code key={t} className="rounded-sm bg-hover px-1.5 py-0.5 font-mono text-small text-fg-muted">
-              {t}
-            </code>
-          ))}
+      <Details summary={m.capabilities.serverDetails} className="text-small text-fg-muted">
+        <div className="selectable mt-2 flex flex-col gap-2 rounded-lg bg-surface p-3 font-mono text-small wrap-anywhere text-fg-muted">
+          <span>{s.url || [s.command, ...(s.args ?? [])].join(' ')}</span>
+          {keys.length > 0 && <span>{s.url ? c.headers : c.env} · {keys.join(', ')}</span>}
+          {tools.map((t) => <code key={t}>{t}</code>)}
         </div>
-      )}
-    </div>
+      </Details>
+    </li>
   )
 }
 
