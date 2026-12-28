@@ -84,7 +84,6 @@ function browserShim(): DesktopApi | undefined {
     // A tab in a browser shows a conversation but records no presence: the
     // main process is not there to see the window.
     presence: { context: () => {}, onRows: () => () => {}, ack: () => {} },
-    saveFile: unavailable,
     revealFile: async () => {},
     contextMenu: async () => undefined,
     // A browser follows its own scheme.
@@ -147,7 +146,6 @@ export const desktop: DesktopApi = window.desktop ??
     onNoticeClicked: () => () => {},
     setBadge: unavailable,
     presence: { context: unavailable, onRows: () => () => {}, ack: unavailable },
-    saveFile: unavailable,
     revealFile: unavailable,
     contextMenu: unavailable,
     setColorScheme: unavailable,

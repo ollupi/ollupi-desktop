@@ -1,6 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell, type WebContents } from 'electron'
-import { writeFile } from 'node:fs/promises'
-import { basename, isAbsolute, join } from 'node:path'
+import { app, BrowserWindow, ipcMain, Menu, nativeTheme, shell, type WebContents } from 'electron'
+import { isAbsolute } from 'node:path'
 import { appThemes, colorSchemes, IpcChannel, type AppTheme, type AppInfo, type ColorScheme, type ContextMenuItem, type ThreadNotice } from '../../shared/ipc'
 import { setAppIcon } from '../appIcon'
 import { broadcast, showBreakoutOverlay } from '../window'
@@ -22,7 +21,6 @@ export function registerSystem(backend: Backend, device: NonNullable<AppInfo['de
     if (!Number.isInteger(count) || (count as number) < 0) throw new Error('expected a count')
     setBadge(count as number)
   })
-  ipcMain.handle(IpcChannel.SaveFile, (event, name: unknown, content: unknown) => saveFile(event.sender, basename(text(name)), text(content)))
   ipcMain.handle(IpcChannel.RevealFile, (_event, path: unknown) => {
     shell.showItemInFolder(absolute(path))
   })
@@ -36,16 +34,6 @@ export function registerSystem(backend: Backend, device: NonNullable<AppInfo['de
     setAppIcon(theme as AppTheme)
   })
   ipcMain.handle(IpcChannel.PlayBreakout, () => showBreakoutOverlay())
-}
-
-/** Writes text where the user chooses; undefined when they cancel. */
-async function saveFile(sender: Electron.WebContents, name: string, content: string): Promise<string | undefined> {
-  const opts: Electron.SaveDialogOptions = { defaultPath: join(app.getPath('documents'), name) }
-  const win = BrowserWindow.fromWebContents(sender)
-  const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
-  if (res.canceled || !res.filePath) return undefined
-  await writeFile(res.filePath, content)
-  return res.filePath
 }
 
 function absolute(value: unknown): string {
