@@ -15,6 +15,17 @@ shasum -a 256 "$OLLUPI_DIR/gateway/protocol.schema.json"
 pnpm protocol:check
 ```
 
+### 发布前核对数据库版本
+
+同时核对准备发布的引擎、当前开发分支和待升级的数据库。协议摘要一致只能确认客户端与引擎约定一致，无法证明引擎能打开已有数据库。用下列命令确认引擎的最后一条迁移及当前库的版本。把数据库路径换成实际路径。
+
+```bash
+ls "$OLLUPI_DIR/store/sqlite/migrations" | sort | tail -1
+sqlite3 -readonly "${OLLUPI_HOME:-$HOME/.ollupi}/data/store.sqlite" 'PRAGMA user_version;'
+```
+
+数据库比候选引擎新时，先发布包含对应迁移的引擎，再从同一个提交生成协议、录制会话和打包。不要手动降低数据库版本号。除空目录启动外，使用隔离的测试库验证从上一版升级和重启，核对已有会话以及技能。实际用户数据仅在本机副本上验证存储层，避免重复触发定时任务。发布后核对安装包中引擎的 `go version -m` 提交、版本号与自动更新清单。
+
 ## 版本号
 
 | 类型 | 写法 | 例子 |
