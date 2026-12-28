@@ -1,4 +1,4 @@
-import { cn, TileMenu, useTooltip } from '@ollupi/ui'
+import { cn, ToolMenu, useTooltip } from '@ollupi/ui'
 import { Download, Ellipsis, FolderTree, Gauge, Globe, ListTodo, SquareTerminal } from 'lucide-react'
 import { exportThread } from '../../domains/export'
 import { togglePanel, usePanel } from '../../domains/navigation'
@@ -29,9 +29,9 @@ export function PanelButtons({ workspace, thread, hub = false }: { workspace: bo
   if (workspace && !hub) menuPanels.push('files', 'terminal')
   if (thread) menuPanels.push('context')
 
-  const tiles = menuPanels.map((p) => {
+  const items = menuPanels.map((p) => {
     const Icon = ICONS[p]
-    return { value: p, label: m.conversation.screen[p], description: t.about[p], icon: <Icon size={14} aria-hidden /> }
+    return { value: p, label: m.conversation.screen[p], icon: <Icon size={14} aria-hidden /> }
   })
   const actions = thread
     ? [
@@ -43,17 +43,17 @@ export function PanelButtons({ workspace, thread, hub = false }: { workspace: bo
     <div className="flex shrink-0 items-center gap-1.5">
       {hub && <PanelButton panel="todos" on={panel === 'todos'} />}
       <PanelButton panel="browser" on={panel === 'browser'} />
-      {tiles.length > 0 && (
-        <TileMenu
+      {items.length > 0 && (
+        <ToolMenu
           label={t.label}
           value={panel}
-          tiles={tiles}
+          items={items}
           onPick={togglePanel}
           actions={actions}
-          className={cn(panelButton, state(tiles.some((tile) => tile.value === panel)))}
+          className={cn(panelButton, state(items.some((item) => item.value === panel)))}
         >
           <Ellipsis size={16} aria-hidden />
-        </TileMenu>
+        </ToolMenu>
       )}
     </div>
   )

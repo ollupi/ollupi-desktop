@@ -74,10 +74,6 @@ export const en = {
     exportJson: 'Export all as JSON',
     about: {
       browser: 'Where it reads and clicks web pages; you can take over',
-      files: 'The files in this workspace',
-      terminal: 'Type commands yourself',
-      tasks: 'Its plan and how far along it is',
-      context: 'How much it is holding in mind',
       todos: 'What you asked for, and which project has it',
     },
   },
@@ -526,10 +522,6 @@ export const zh: typeof en = {
     exportJson: '导出全部（JSON）',
     about: {
       browser: '它看网页、点按钮的地方，你也可以接手',
-      files: '这个工作区里的文件',
-      terminal: '自己敲命令',
-      tasks: '它的计划和进度',
-      context: '它现在记着多少内容',
       todos: '你要办的事，各交给了哪个项目',
     },
   },
