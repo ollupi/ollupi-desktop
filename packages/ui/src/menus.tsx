@@ -301,30 +301,22 @@ export function Picker<V extends string>({ label, value, options, onChange, chil
   )
 }
 
-// A small set of places to go, laid out as tiles in columns so every one is
-// near its trigger (DESIGN.md 3.7, the header's More): each tile is an icon
-// and a name on one line with a line in small type under it; the one that
-// is on is moss. Actions sit below a separator. It opens when the pointer
-// rests on the trigger and closes when it leaves both, or on a click, which
-// keeps it open until a press elsewhere; ↓ or ↵ on the trigger opens it with
-// the keys, arrows move across the grid, Esc closes back to the trigger. It
-// lines up with the trigger's right edge, within the trigger's region.
-
-export interface TileMenuTile<V extends string> {
+// The conversation header's More menu. Keep the panel toggles and actions
+// in one keyboard sequence, aligned with the right edge of the trigger.
+export interface ToolMenuItem<V extends string> {
   value: V
   icon: ReactNode
   label: ReactNode
-  description?: ReactNode
 }
 
-export interface TileMenuProps<V extends string> {
+export interface ToolMenuProps<V extends string> {
   /** The menu's accessible name, and the trigger's. */
   label: string
-  tiles: TileMenuTile<V>[]
-  /** The tile that is on. */
+  items: ToolMenuItem<V>[]
+  /** The item that is on. */
   value: V | undefined
   onPick(value: V): void
-  /** Below the tiles, after a separator. */
+  /** Below the items, after a separator. */
   actions?: PickerAction[]
   children: ReactNode
   className?: string
@@ -332,28 +324,18 @@ export interface TileMenuProps<V extends string> {
   width?: number
 }
 
-const columns = 2
 // Long enough to pass from the trigger to the menu, short enough that a
 // pointer passing by does not open it.
 const openDelay = 90
 const closeDelay = 260
-const stagger = 25
 
-export function TileMenu<V extends string>({ label, tiles, value, onPick, actions = [], children, className, width = 352 }: TileMenuProps<V>) {
+export function ToolMenu<V extends string>({ label, items, value, onPick, actions = [], children, className, width = 208 }: ToolMenuProps<V>) {
   const [open, setOpen] = useState<false | 'hover' | 'click'>(false)
   const [place, setPlace] = useState<{ left: number; top?: number; bottom?: number; width: number }>()
   const trigger = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const focusFirst = useRef(false)
-
-  // The grid's cells: the tiles in rows of two, then the actions in a row
-  // of their own.
-  const tileRows = Math.ceil(tiles.length / columns)
-  const cells = [
-    ...tiles.map((t, i) => ({ key: `t${t.value}`, row: Math.floor(i / columns), col: i % columns })),
-    ...actions.map((_, i) => ({ key: `a${i}`, row: tileRows + Math.floor(i / columns), col: i % columns })),
-  ]
 
   const wait = (then: () => void, ms: number) => {
     clearTimeout(timer.current)
@@ -384,7 +366,7 @@ export function TileMenu<V extends string>({ label, tiles, value, onPick, action
   useEffect(() => {
     if (!open || !place || !focusFirst.current) return
     focusFirst.current = false
-    panel.current?.querySelector<HTMLElement>('[data-cell]')?.focus()
+    panel.current?.querySelector('button')?.focus()
   }, [open, place])
 
   // A press elsewhere, Esc, the window losing focus or resizing closes it.
@@ -426,31 +408,17 @@ export function TileMenu<V extends string>({ label, tiles, value, onPick, action
     wait(() => setOpen((o) => (o === 'click' ? o : false)), closeDelay)
   }
 
-  const move = (e: KeyboardEvent, at: number) => {
-    const { row, col } = cells[at]!
-    const to = (r: number, c: number) => {
-      const inRow = cells.filter((x) => x.row === r)
-      return inRow.length ? cells.indexOf(inRow[Math.min(c, inRow.length - 1)]!) : -1
-    }
-    const next =
-      e.key === 'ArrowRight' ? (cells[at + 1]?.row === row ? at + 1 : -1)
-      : e.key === 'ArrowLeft' ? (col > 0 ? at - 1 : -1)
-      : e.key === 'ArrowDown' ? to(row + 1, col)
-      : e.key === 'ArrowUp' ? to(row - 1, col)
-      : -2
-    if (next === -2) return
+  const move = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
-    if (e.key === 'ArrowUp' && next < 0) trigger.current?.focus()
-    else if (next >= 0) panel.current?.querySelectorAll<HTMLElement>('[data-cell]')[next]?.focus()
+    const rows = Array.from(e.currentTarget.querySelectorAll('button'))
+    const at = rows.findIndex((row) => row === document.activeElement)
+    if (e.key === 'ArrowUp' && at === 0) trigger.current?.focus()
+    else rows[at + (e.key === 'ArrowDown' ? 1 : -1)]?.focus()
   }
 
-  // Each cell fades in after the ones nearer the trigger, whose corner is
-  // the menu's top right.
-  const delay = (at: number) => {
-    const { row, col } = cells[at]!
-    return { animationDelay: `${(row + (columns - 1 - col)) * stagger}ms`, animationFillMode: 'backwards' }
-  }
-  const cellBase = 'animate-fade motion-reduce:animate-none focus-visible:outline-none'
+  const rowClass =
+    'flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-ui transition-colors duration-100 ease-standard focus-visible:outline-none'
 
   return (
     <>
@@ -471,8 +439,11 @@ export function TileMenu<V extends string>({ label, tiles, value, onPick, action
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
-            focusFirst.current = true
-            setOpen('click')
+            if (open === 'click') panel.current?.querySelector('button')?.focus()
+            else {
+              focusFirst.current = true
+              setOpen('click')
+            }
           }
         }}
       >
@@ -485,6 +456,7 @@ export function TileMenu<V extends string>({ label, tiles, value, onPick, action
             ref={panel}
             data-overlay
             role="menu"
+            onKeyDown={move}
             aria-label={label}
             onPointerEnter={hoverIn}
             onPointerLeave={hoverOut}
@@ -494,63 +466,36 @@ export function TileMenu<V extends string>({ label, tiles, value, onPick, action
               place.top !== undefined ? 'origin-top-right' : 'origin-bottom-right',
             )}
           >
-            <div className="grid grid-cols-2 gap-0.5">
-              {tiles.map((t, i) => {
-                const on = t.value === value
-                return (
-                  <button
-                    key={t.value}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={on}
-                    data-cell
-                    style={delay(i)}
-                    onKeyDown={(e) => move(e, i)}
-                    onClick={(e) => pick(() => onPick(t.value), e.detail === 0)}
-                    className={cn(
-                      cellBase,
-                      'flex min-w-0 flex-col gap-0.5 rounded-lg px-3 py-2.5 text-left transition-colors duration-100 ease-standard',
-                      on ? 'bg-ink text-ink-fg' : 'text-fg hover:bg-hover focus-visible:bg-hover',
-                    )}
-                  >
-                    <span className="flex items-center gap-2 text-ui font-semibold">
-                      <span className={cn('flex shrink-0', on ? 'text-ink-fg' : 'text-fg-muted')}>{t.icon}</span>
-                      <span className="min-w-0 truncate">{t.label}</span>
-                      {on && <Check size={14} className="ml-auto shrink-0" aria-hidden />}
-                    </span>
-                    {t.description && <span className={cn('text-small', on ? 'text-ink-fg/80' : 'text-fg-muted')}>{t.description}</span>}
-                  </button>
-                )
-              })}
-            </div>
-            {actions.length > 0 && (
-              <>
-                {tiles.length > 0 && <div role="separator" className="mx-2 my-1 h-px bg-line" />}
-                <div className="grid grid-cols-2 gap-0.5">
-                  {actions.map((a, i) => {
-                    const at = tiles.length + i
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        role="menuitem"
-                        data-cell
-                        style={delay(at)}
-                        onKeyDown={(e) => move(e, at)}
-                        onClick={(e) => pick(a.onSelect, e.detail === 0)}
-                        className={cn(
-                          cellBase,
-                          'flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-3 text-left text-ui text-fg-muted transition-colors duration-100 ease-standard hover:bg-hover hover:text-fg focus-visible:bg-hover focus-visible:text-fg',
-                        )}
-                      >
-                        <span className="flex shrink-0">{a.icon}</span>
-                        <span className="min-w-0 wrap-anywhere py-1">{a.label}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </>
-            )}
+            {items.map((item) => {
+              const on = item.value === value
+              return (
+                <button
+                  key={item.value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={on}
+                  onClick={(e) => pick(() => onPick(item.value), e.detail === 0)}
+                  className={cn(rowClass, on ? 'bg-ink text-ink-fg' : 'text-fg hover:bg-hover focus-visible:bg-hover')}
+                >
+                  <span className={cn('flex shrink-0', !on && 'text-fg-muted')}>{item.icon}</span>
+                  <span className="truncate">{item.label}</span>
+                  {on && <Check size={14} className="ml-auto shrink-0" aria-hidden />}
+                </button>
+              )
+            })}
+            {items.length > 0 && actions.length > 0 && <div role="separator" className="mx-2 my-1 h-px bg-line" />}
+            {actions.map((action, i) => (
+              <button
+                key={i}
+                type="button"
+                role="menuitem"
+                onClick={(e) => pick(action.onSelect, e.detail === 0)}
+                className={cn(rowClass, 'text-fg-muted hover:bg-hover hover:text-fg focus-visible:bg-hover focus-visible:text-fg')}
+              >
+                {action.icon}
+                <span className="truncate">{action.label}</span>
+              </button>
+            ))}
           </div>,
           document.body,
         )}
