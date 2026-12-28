@@ -19,7 +19,7 @@ import { AgentSection, None } from './AgentSection'
  * the profile has. */
 type Editing = { kind: 'new' } | { kind: 'import'; fields: SkillFields; skipped: string[] } | { kind: 'edit'; name: string }
 
-const blank: SkillFields = { name: '', description: '', instructions: '', agents: ['main'], files: [] }
+const blank: SkillFields = { name: '', shortDescription: '', description: '', instructions: '', agents: ['main'], files: [] }
 
 export function SkillsSection() {
   const m = useT()
@@ -121,7 +121,7 @@ function SkillCard({ skill, onEdit, onRemove }: { skill: SkillRow; onEdit(): voi
           </span>
         </span>
       </div>
-      <p className="pointer-events-none relative line-clamp-3 text-ui [overflow-wrap:anywhere] text-fg-muted">{skill.description}</p>
+      <p className="pointer-events-none relative line-clamp-3 text-ui [overflow-wrap:anywhere] text-fg-muted">{skill.shortDescription || skill.description}</p>
       <p className="pointer-events-none relative mt-1 truncate text-small text-fg-subtle">{m.agents(agentsOf(skill.roles).map((a) => t.agents[a].name))}</p>
     </li>
   )
@@ -215,6 +215,9 @@ function SkillDialog({
             placeholder="release-notes"
             onChange={(e) => set({ name: e.target.value })}
           />
+        </Field>
+        <Field label={t.shortDescription} hint={t.shortDescriptionHint}>
+          <Input maxLength={1024} value={f.shortDescription} onChange={(e) => set({ shortDescription: e.target.value })} />
         </Field>
         <Field label={t.description} hint={t.descriptionHint}>
           <Textarea rows={3} maxLength={1024} value={f.description} onChange={(e) => set({ description: e.target.value })} />

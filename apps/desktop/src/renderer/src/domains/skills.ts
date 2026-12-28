@@ -7,7 +7,7 @@
 
 import type { OllupiClient } from '@ollupi/client'
 import { errorMessage } from '@ollupi/client'
-import type { SkillChangedNotification, SkillFile, SkillReadResult, SkillRow, SkillSetParams } from '@ollupi/protocol'
+import type { SkillChangedNotification, SkillFields as ParsedSkill, SkillFile, SkillReadResult, SkillRow, SkillSetParams } from '@ollupi/protocol'
 import { create } from 'zustand'
 import { agentsOf, rolesOf, type SkillAgent } from '../../../shared/ipc'
 import { gateway } from '../gateway/connection'
@@ -63,13 +63,15 @@ export function nameError(name: string, taken: string[]): 'format' | 'taken' | u
 
 /** A skill as the dialog writes it: what the agent is told, the agents it
  * is given to, and the files it carries, which the app keeps as they came. */
-export interface SkillFields {
-  name: string
-  description: string
-  version?: string
-  instructions: string
+export interface SkillFields extends ParsedSkill {
+  shortDescription: string
   agents: SkillAgent[]
   files: SkillFile[]
+}
+
+function fieldsOf(skill: ParsedSkill, agents: SkillAgent[]): SkillFields {
+  const { name, shortDescription = '', description, version, instructions, files } = skill
+  return { name, shortDescription, description, version, instructions, agents, files: files ?? [] }
 }
 
 /** The skill with its instructions and files, for the dialog to edit. */
@@ -77,7 +79,7 @@ export async function readSkill(name: string): Promise<SkillFields | undefined> 
   const read: SkillReadResult | undefined = await run((e) => e.skills.read, () => gateway().call('skill/read', { name }))
   if (!read) return undefined
   const { skill, instructions, files } = read
-  return { name: skill.name, description: skill.description, version: skill.version, instructions, agents: agentsOf(skill.roles), files: files ?? [] }
+  return fieldsOf({ ...skill, instructions, files }, agentsOf(skill.roles))
 }
 
 /** A folder the person picks, read by the server as a new skill's fields
@@ -90,11 +92,8 @@ export async function importFolder(): Promise<{ fields: SkillFields; skipped: st
       const folder = await desktop.skills.import()
       if (!folder) return undefined
       if (!folder.ok) throw new Error(folder.error)
-      const { skill: s, skipped } = await gateway().call('skill/parse', { folder: folder.folder, files: folder.files })
-      return {
-        fields: { name: s.name, description: s.description, version: s.version, instructions: s.instructions, agents: ['main'] as SkillAgent[], files: s.files ?? [] },
-        skipped: skipped ?? [],
-      }
+      const { skill, skipped } = await gateway().call('skill/parse', { folder: folder.folder, files: folder.files })
+      return { fields: fieldsOf(skill, ['main']), skipped: skipped ?? [] }
     },
   )
 }
@@ -105,8 +104,10 @@ export type SkillChange = { ok: true } | { ok: false; error: string }
 
 /** Sets the skill whole: its fields, agents and files replace what it had. */
 export async function saveSkill(f: SkillFields): Promise<SkillChange> {
+  const shortDescription = f.shortDescription.trim()
   const params: SkillSetParams = {
     name: f.name,
+    ...(shortDescription && { shortDescription }),
     description: f.description.trim(),
     ...(f.version && { version: f.version }),
     instructions: f.instructions.trim(),

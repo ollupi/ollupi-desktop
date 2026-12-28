@@ -3847,6 +3847,9 @@
         "description": {
           "type": "string"
         },
+        "shortDescription": {
+          "type": "string"
+        },
         "version": {
           "type": "string"
         },
@@ -4072,6 +4075,9 @@
         "description": {
           "type": "string"
         },
+        "shortDescription": {
+          "type": "string"
+        },
         "version": {
           "type": "string"
         },
@@ -4107,6 +4113,9 @@
           "type": "string"
         },
         "description": {
+          "type": "string"
+        },
+        "shortDescription": {
           "type": "string"
         },
         "version": {

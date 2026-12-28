@@ -245,7 +245,7 @@ const { skill, skipped } = await call('skill/parse', {
   files: [
     {
       path: 'SKILL.md',
-      data: Buffer.from('---\nname: release-notes\ndescription: Writes release notes from the changes since the last tag.\nmetadata:\n  version: 1\n---\nRead the log, then write the notes.').toString('base64'),
+      data: Buffer.from('---\nname: release-notes\nshort_description: Draft release notes\ndescription: Writes release notes from the changes since the last tag.\nmetadata:\n  version: 1\n---\nRead the log, then write the notes.').toString('base64'),
     },
     { path: 'scripts/log.sh', data: Buffer.from('git log --oneline\n').toString('base64'), executable: true },
     asset,
@@ -254,6 +254,7 @@ const { skill, skipped } = await call('skill/parse', {
 if (skipped.length) throw new Error('skill import lost files')
 await call('skill/set', { ...skill, roles: ['full-main-agent', 'compact-main-agent'] })
 const saved = await call('skill/read', { name: 'release-notes' })
+if (saved.skill.shortDescription !== 'Draft release notes' || saved.skill.description !== skill.description) throw new Error('skill descriptions changed')
 if (!saved.files.some((f) => f.path === asset.path && f.data === asset.data)) throw new Error('binary resource changed')
 await call('skill/set', { name: 'Not A Name', description: 'x', instructions: 'x', roles: ['full-main-agent'] }).catch(() => {})
 await call('skill/delete', { name: 'release-notes' })
