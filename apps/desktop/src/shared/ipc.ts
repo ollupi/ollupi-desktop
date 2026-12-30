@@ -104,8 +104,8 @@ export type SkillFolder =
  * ollupi runs as one of two roles by the size of the model (a skill of its
  * is given to both, so a conversation that changes model keeps it), the
  * Super Agent (the hub's role), or one kind of subagent. */
-export type SkillAgent = 'main' | 'hub-main-agent' | 'general-sub-agent' | 'explore-sub-agent' | 'verify-sub-agent'
-export const skillAgents: readonly SkillAgent[] = ['main', 'hub-main-agent', 'general-sub-agent', 'explore-sub-agent', 'verify-sub-agent']
+export type SkillAgent = 'main' | 'hub-main-agent' | 'general-sub-agent' | 'verify-sub-agent'
+export const skillAgents: readonly SkillAgent[] = ['main', 'hub-main-agent', 'general-sub-agent', 'verify-sub-agent']
 /** The roles ollupi gives an agent's skill to. */
 export function rolesOf(agent: SkillAgent): AgentRole[] {
   return agent === 'main' ? ['full-main-agent', 'compact-main-agent'] : [agent]

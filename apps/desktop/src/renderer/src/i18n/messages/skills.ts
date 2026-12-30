@@ -22,8 +22,7 @@ export const en = {
   /** Each agent and what it is, which a skill is given to. */
   agents: {
     main: { name: 'Main agent', about: 'The agent you talk to, on a model of any size.' },
-    'general-sub-agent': { name: 'General subagent', about: 'Does any part of the work the main agent hands it, and changes what the task needs.' },
-    'explore-sub-agent': { name: 'Explore subagent', about: 'Finds things out in the project, on the web and in the browser, and cites each finding; it changes no file.' },
+    'general-sub-agent': { name: 'General subagent', about: 'Handles independent tasks or investigates questions in code, documents and web pages, citing its sources.' },
     'verify-sub-agent': { name: 'Verify subagent', about: 'Checks finished work against its criteria — builds, tests, tries it — and fixes nothing.' },
     'hub-main-agent': { name: 'Super Agent', about: 'Plans across your projects and hands each part to the project it belongs in.' },
   },
@@ -70,8 +69,7 @@ export const zh: typeof en = {
   },
   agents: {
     main: { name: '主 agent', about: '和你对话的 agent，用什么大小的模型都一样。' },
-    'general-sub-agent': { name: '通用子 agent', about: '主 agent 交给它的活都能做，需要时动手改。' },
-    'explore-sub-agent': { name: '探索子 agent', about: '在项目里、网上和浏览器里查清楚一件事，每个结论都给出处；不改任何文件。' },
+    'general-sub-agent': { name: '通用子 agent', about: '完成独立任务，也能调查代码、文档和网页，并给出结论和出处。' },
     'verify-sub-agent': { name: '验收子 agent', about: '按标准检查做完的活——构建、跑测试、亲手试——只报告，不修。' },
     'hub-main-agent': { name: 'Super Agent', about: '跨项目统筹，把每件事交给它所在的项目。' },
   },

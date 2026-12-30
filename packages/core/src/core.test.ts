@@ -263,7 +263,7 @@ describe('threads', () => {
 
   it('keeps subagents out of the list', () => {
     expect(upsertThread([], thread({ id: 'child', parentThreadId: 'th', role: 'general-sub-agent' }))).toEqual([])
-    expect(upsertThread([], thread({ id: 'explorer', parentThreadId: 'th', role: 'explore-sub-agent' }))).toEqual([])
+    expect(upsertThread([], thread({ id: 'verifier', parentThreadId: 'th', role: 'verify-sub-agent' }))).toEqual([])
   })
 
   it('keeps the hub out of the project groups', () => {
@@ -403,8 +403,6 @@ describe('calls', () => {
   it('reads a subagent task, the role it runs as and the thread its launch started', () => {
     const c = call({ tool: 'general-sub-agent', status: 'completed', arguments: JSON.stringify({ description: 'd', prompt: 'p' }), childThreadId: 'child', result: { output: { subagent: 'child', description: 'd', note: 'n' } } })
     expect(callOf(c)).toEqual({ kind: 'subagent', task: { description: 'd', prompt: 'p', role: 'general-sub-agent', threadId: 'child' } })
-    const explore = call({ tool: 'explore-sub-agent', arguments: JSON.stringify({ description: 'd', prompt: 'p' }) })
-    expect(callOf(explore)).toEqual({ kind: 'subagent', task: { description: 'd', prompt: 'p', role: 'explore-sub-agent', threadId: undefined } })
     const verify = call({ tool: 'verify-sub-agent', arguments: JSON.stringify({ description: 'd', prompt: 'p' }) })
     expect(callOf(verify)).toEqual({ kind: 'subagent', task: { description: 'd', prompt: 'p', role: 'verify-sub-agent', threadId: undefined } })
   })
@@ -459,11 +457,11 @@ describe('turnTasks', () => {
   const plan = (id: string, seq: number, step: string, status: ItemRow['status'] = 'completed') =>
     item(id, seq, { type: 'toolCall', server: 'plan', tool: 'update_plan', status, arguments: JSON.stringify({ plan: [{ step, status: 'in_progress' }] }) })
   const launch = (id: string, seq: number, step_id?: string) =>
-    item(id, seq, { type: 'toolCall', tool: 'explore-sub-agent', childThreadId: id + '-thread', arguments: JSON.stringify({ step_id, description: 'source', prompt: 'check it' }) })
+    item(id, seq, { type: 'toolCall', tool: 'general-sub-agent', childThreadId: id + '-thread', arguments: JSON.stringify({ step_id, description: 'source', prompt: 'check it' }) })
   const active = turn('u1', 'inProgress')
 
   it('shows planned assignments before launch, then updates each row by ID through retry and acceptance', () => {
-    const steps = ['a', 'b'].map((id) => ({ id, owner: 'explore', step: 'source', status: 'pending' }))
+    const steps = ['a', 'b'].map((id) => ({ id, owner: 'general', step: 'source', status: 'pending' }))
     const items: ItemRow[] = [{ ...plan('p', 1, ''), arguments: JSON.stringify({ plan: steps }) }]
     const read = (partial = false) => turnTasks(timelineFromPage(page(items, [active], partial)))!
     expect(read().assigned.get('a')).toEqual({ status: 'planned' })
@@ -506,7 +504,7 @@ describe('turnTasks', () => {
       item('c', 3, { type: 'toolCall', taskId: 'bg' }),
     ], [active]))
     expect(turnTasks(t)?.current).toBeUndefined()
-    expect(turnTasks(t)?.delegated).toMatchObject([{ id: 'a', title: 'explore-sub-agent', status: 'pending' }])
+    expect(turnTasks(t)?.delegated).toMatchObject([{ id: 'a', title: 'general-sub-agent', status: 'pending' }])
   })
 
   it('shows the ended record only while idle, never in a new turn', () => {

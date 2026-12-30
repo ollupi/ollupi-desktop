@@ -16,7 +16,7 @@ Requires **Apple Silicon** and **macOS 12+**, plus an API key for your preferred
 3. Open **模型 → 添加提供方**, add your API key, select models, and save.
 4. Click **添加工作区 → 本地文件夹** (or **GitHub 仓库**) and start a conversation (**⌘N**).
 
-New local identities include **60 offline starter skills** distributed across the main agent and explore/general/review subagents. Manage, edit, import, or remove them anytime under **能力 → 技能**.
+New local identities include **60 offline starter skills** available to the main agent. General has 28 of these skills for implementation and research. Verify has 9 for independent checks. Manage, edit, import, or remove them anytime under **能力 → 技能**.
 
 ## Key workflows
 
