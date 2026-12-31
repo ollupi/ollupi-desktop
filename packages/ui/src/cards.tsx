@@ -77,11 +77,48 @@ export interface TimelinePayload {
   }>
 }
 
+export interface ChartPayload {
+  kind: 'bar' | 'line'
+  headline: string
+  subtitle?: string
+  points: Array<{
+    label: string
+    value: number
+    highlight?: boolean
+  }>
+}
+
+export interface WorldClockPayload {
+  primaryTime: string
+  primaryCity: string
+  subtitle?: string
+  hourAngle?: number
+  minuteAngle?: number
+  others?: Array<{
+    city: string
+    time: string
+    diff?: string
+  }>
+}
+
+export interface EntityGridPayload {
+  headline?: string
+  items: Array<{
+    title: string
+    subtitle?: string
+    meta?: string
+    tag?: string
+  }>
+}
+
 export type CardSchema =
   | { id: string; type: 'metric'; title?: string; payload: MetricPayload; actions?: CardAction[]; details?: CardDetails }
   | { id: string; type: 'status_digest'; title?: string; payload: StatusDigestPayload; actions?: CardAction[]; details?: CardDetails }
   | { id: string; type: 'comparison'; title?: string; payload: ComparisonPayload; actions?: CardAction[]; details?: CardDetails }
   | { id: string; type: 'timeline'; title?: string; payload: TimelinePayload; actions?: CardAction[]; details?: CardDetails }
+  | { id: string; type: 'chart'; title?: string; payload: ChartPayload; actions?: CardAction[]; details?: CardDetails }
+  | { id: string; type: 'world_clock'; title?: string; payload: WorldClockPayload; actions?: CardAction[]; details?: CardDetails }
+  | { id: string; type: 'entity_grid'; title?: string; payload: EntityGridPayload; actions?: CardAction[]; details?: CardDetails }
 
 /** Stippled circle helper for the video's signature point-cloud aesthetic */
 function StippledCircle({
@@ -128,7 +165,7 @@ function StippledCircle({
   return (
     <g>
       {dots.map((d, idx) => (
-        <circle key={idx} cx={d.x} cy={d.y} r={d.size} fill={color} opacity={0.82} />
+        <circle key={idx} cx={d.x} cy={d.y} r={d.size} fill={color} opacity={0.85} />
       ))}
       {outerDots.map((d, idx) => (
         <circle key={`o-${idx}`} cx={d.x} cy={d.y} r={1.6} fill={ringColor} />
@@ -182,19 +219,18 @@ function RouteGlobeVisual() {
       const theta = ((i / steps) - 0.5) * Math.PI
       const x = cx + Math.sin(theta) * rowR
       const depth = Math.cos(theta) * Math.cos(phi)
-      // Create organic continent-like clusters
       const wave = Math.sin(lat * 0.14 + i * 0.55) + Math.cos(lat * 0.22 - i * 0.35)
       if (wave > -0.35) {
-        dots.push({ x, y, o: 0.25 + depth * 0.65 })
+        dots.push({ x, y, o: 0.28 + depth * 0.65 })
       }
     }
   }
 
   return (
     <svg viewBox="0 0 260 176" className="mx-auto w-full max-w-[260px]">
-      <circle cx={cx} cy={cy} r={R} fill="#E4ECFA" opacity={0.55} />
+      <circle cx={cx} cy={cy} r={R} fill="#60A5FA" opacity={0.14} />
       {dots.map((d, i) => (
-        <circle key={i} cx={d.x} cy={d.y} r={1.45} fill="#3B66E8" opacity={d.o} />
+        <circle key={i} cx={d.x} cy={d.y} r={1.45} fill="#4F7DF3" opacity={d.o} />
       ))}
       <path
         d="M 88 72 Q 132 34 182 78"
@@ -205,8 +241,8 @@ function RouteGlobeVisual() {
       />
       <circle cx={88} cy={72} r={4} fill="#EF4444" />
       <circle cx={182} cy={78} r={4} fill="#EF4444" />
-      <circle cx={88} cy={72} r={8} fill="#EF4444" opacity={0.18} />
-      <circle cx={182} cy={78} r={8} fill="#EF4444" opacity={0.18} />
+      <circle cx={88} cy={72} r={8} fill="#EF4444" opacity={0.22} />
+      <circle cx={182} cy={78} r={8} fill="#EF4444" opacity={0.22} />
     </svg>
   )
 }
@@ -227,7 +263,7 @@ function SunsetVisual({ sunHex }: { sunHex: string }) {
   return (
     <svg viewBox="0 0 260 156" className="mx-auto w-full max-w-[260px]">
       {sunDots.map((d, i) => (
-        <circle key={i} cx={d.x} cy={d.y} r={d.r} fill={sunHex} opacity={0.48} />
+        <circle key={i} cx={d.x} cy={d.y} r={d.r} fill={sunHex} opacity={0.52} />
       ))}
       {waterLines.map((y, idx) => {
         const half = 48 - idx * 6
@@ -242,7 +278,7 @@ function SunsetVisual({ sunHex }: { sunHex: string }) {
             strokeWidth={2.2}
             strokeDasharray="6 4 2 4"
             strokeLinecap="round"
-            opacity={0.55 - idx * 0.06}
+            opacity={0.58 - idx * 0.06}
           />
         )
       })}
@@ -258,13 +294,13 @@ function ExpandableDetails({ details }: { details?: CardDetails }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1 text-[12px] font-medium text-[#6B7280] transition-colors hover:text-[#111827]"
+        className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--ol-card-muted)] transition-colors hover:text-[var(--ol-card-fg)]"
       >
         <span>{details.summary}</span>
         <ChevronDown size={13} className={cn('transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
-        <div className="mt-2 rounded-2xl bg-[#000000]/5 px-3.5 py-2.5 text-[12px] text-[#4B5563]">
+        <div className="mt-2 rounded-2xl bg-[var(--ol-card-inner-soft)] px-3.5 py-2.5 text-[12px] text-[var(--ol-card-muted)]">
           {details.content}
         </div>
       )}
@@ -300,14 +336,14 @@ export function MetricCard({
 
   if (payload.visual?.kind === 'dinner_split') {
     return (
-      <section className="overflow-hidden rounded-[26px] bg-[#ECF8F1] p-6 text-[#111827]">
+      <section className="overflow-hidden rounded-[26px] bg-[var(--ol-card-mint)] p-6 text-[var(--ol-card-fg)]">
         <div className="py-2">
           <DinnerSplitVisual people={payload.visual.people} hasTip={payload.visual.hasTip} />
         </div>
-        <div className="mt-2 text-[44px] leading-[48px] font-semibold tracking-[-0.025em] text-[#111827] tabular-nums">
+        <div className="mt-2 text-[44px] leading-[48px] font-semibold tracking-[-0.025em] tabular-nums">
           {payload.visual.perPerson}
         </div>
-        <p className="mt-1 text-[14px] text-[#4B6358]">{payload.visual.subtitle}</p>
+        <p className="mt-1 text-[14px] text-[var(--ol-card-muted)]">{payload.visual.subtitle}</p>
         <ExpandableDetails details={details} />
       </section>
     )
@@ -315,27 +351,27 @@ export function MetricCard({
 
   if (payload.visual?.kind === 'route_globe') {
     return (
-      <section className="overflow-hidden rounded-[26px] bg-[#EFF4FC] p-6 text-[#111827]">
+      <section className="overflow-hidden rounded-[26px] bg-[var(--ol-card-ice)] p-6 text-[var(--ol-card-fg)]">
         <div className="py-1">
           <RouteGlobeVisual />
         </div>
-        <div className="mt-2 text-[44px] leading-[48px] font-semibold tracking-[-0.025em] text-[#111827] tabular-nums">
+        <div className="mt-2 text-[44px] leading-[48px] font-semibold tracking-[-0.025em] tabular-nums">
           {payload.visual.distance}
         </div>
-        <p className="mt-1 text-[14px] text-[#5B6880]">{payload.visual.subtitle}</p>
+        <p className="mt-1 text-[14px] text-[var(--ol-card-muted)]">{payload.visual.subtitle}</p>
       </section>
     )
   }
 
   return (
-    <section className="rounded-[26px] bg-[#F4F5F7] p-6 text-[#111827]">
+    <section className="rounded-[26px] bg-[var(--ol-card-warm)] p-6 text-[var(--ol-card-fg)]">
       <div className="flex items-baseline gap-2">
         <span className="text-[44px] leading-[48px] font-semibold tracking-[-0.025em] tabular-nums">
           {payload.value}
         </span>
-        {payload.unit && <span className="text-[16px] font-medium text-[#6B7280]">{payload.unit}</span>}
+        {payload.unit && <span className="text-[16px] font-medium text-[var(--ol-card-muted)]">{payload.unit}</span>}
       </div>
-      <p className="mt-1 text-[14px] text-[#6B7280]">{payload.label}</p>
+      <p className="mt-1 text-[14px] text-[var(--ol-card-muted)]">{payload.label}</p>
       <ExpandableDetails details={details} />
     </section>
   )
@@ -357,8 +393,7 @@ export function StatusDigestCard({
   details?: CardDetails
 }) {
   return (
-    <section className="relative overflow-hidden rounded-[26px] bg-[#0B1224] p-6 text-[#FFFFFF]">
-      {/* Subtle starry dot field matching the video's night clock card */}
+    <section className="relative overflow-hidden rounded-[26px] bg-[var(--ol-card-night)] p-6 text-[#FFFFFF]">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-35"
@@ -405,24 +440,24 @@ export function ComparisonCard({
   details?: CardDetails
 }) {
   return (
-    <section className="rounded-[26px] bg-[#F7F7F5] p-6 text-[#111827]">
+    <section className="rounded-[26px] bg-[var(--ol-card-warm)] p-6 text-[var(--ol-card-fg)]">
       {payload.verdict && (
-        <p className="text-[20px] leading-[28px] font-semibold tracking-[-0.015em] text-[#111827]">
+        <p className="text-[20px] leading-[28px] font-semibold tracking-[-0.015em] text-[var(--ol-card-fg)]">
           {payload.verdict}
         </p>
       )}
 
-      <div className="mt-4 overflow-x-auto rounded-2xl bg-[#FFFFFF] p-2 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+      <div className="mt-4 overflow-x-auto rounded-2xl bg-[var(--ol-card-inner)] p-2 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
         <table className="w-full border-collapse text-left">
           <thead>
             <tr>
-              <th className="px-3 py-2 text-[11px] font-medium text-[#9CA3AF]" />
+              <th className="px-3 py-2 text-[11px] font-medium text-[var(--ol-card-muted)]" />
               {payload.items.map((item) => (
                 <th key={item.id} className="px-3 py-2">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[13px] font-semibold text-[#111827]">{item.name}</span>
+                    <span className="text-[13px] font-semibold text-[var(--ol-card-fg)]">{item.name}</span>
                     {item.recommended && (
-                      <span className="rounded-full bg-[#111827] px-2 py-0.5 text-[10px] font-semibold text-[#FFFFFF]">
+                      <span className="rounded-full bg-[var(--ol-card-pill-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ol-card-pill-fg)]">
                         {item.badge ?? 'Pick'}
                       </span>
                     )}
@@ -433,17 +468,17 @@ export function ComparisonCard({
           </thead>
           <tbody>
             {payload.dimensions.map((dim) => (
-              <tr key={dim.label} className="border-t border-[#F3F4F6]">
-                <td className="px-3 py-2.5 text-[12px] font-medium text-[#6B7280]">{dim.label}</td>
+              <tr key={dim.label} style={{ borderTop: '1px solid var(--ol-card-row-border)' }}>
+                <td className="px-3 py-2.5 text-[12px] font-medium text-[var(--ol-card-muted)]">{dim.label}</td>
                 {payload.items.map((item) => {
                   const val = dim.values[item.id]
                   return (
-                    <td key={item.id} className="px-3 py-2.5 text-[13px] text-[#111827] tabular-nums">
+                    <td key={item.id} className="px-3 py-2.5 text-[13px] text-[var(--ol-card-fg)] tabular-nums">
                       {typeof val === 'boolean' ? (
                         val ? (
                           <Check size={15} className="text-[#10B981]" />
                         ) : (
-                          <X size={15} className="text-[#D1D5DB]" />
+                          <X size={15} className="text-[var(--ol-card-muted)] opacity-45" />
                         )
                       ) : (
                         <span>{val ?? '—'}</span>
@@ -469,7 +504,7 @@ export function TimelineCard({
   details?: CardDetails
 }) {
   return (
-    <section className="rounded-[26px] bg-[#F5F3FF] p-6 text-[#111827]">
+    <section className="rounded-[26px] bg-[var(--ol-card-lavender)] p-6 text-[var(--ol-card-fg)]">
       <div className="grid gap-2.5 sm:grid-cols-3">
         {payload.steps.map((step, index) => {
           const isCurrent = step.state === 'current'
@@ -479,25 +514,190 @@ export function TimelineCard({
               key={`${step.timeOrStep}-${index}`}
               className={cn(
                 'rounded-2xl px-4 py-3.5 transition-all',
-                isCurrent ? 'bg-[#FFFFFF] shadow-[0_4px_16px_rgba(17,24,39,0.06)]' : 'bg-[#FFFFFF]/65',
+                isCurrent ? 'bg-[var(--ol-card-inner)] shadow-[0_4px_16px_rgba(17,24,39,0.06)]' : 'bg-[var(--ol-card-inner-soft)]',
               )}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[12px] font-semibold text-[#6B7280] tabular-nums">
+                <span className="text-[12px] font-semibold text-[var(--ol-card-muted)] tabular-nums">
                   {step.timeOrStep}
                 </span>
                 <span
                   className={cn(
                     'size-2 rounded-full',
-                    isDone ? 'bg-[#10B981]' : isCurrent ? 'bg-[#6366F1]' : 'bg-[#D1D5DB]',
+                    isDone ? 'bg-[#10B981]' : isCurrent ? 'bg-[#6366F1]' : 'bg-[var(--ol-card-muted)] opacity-35',
                   )}
                 />
               </div>
-              <div className="mt-1.5 text-[14px] font-semibold text-[#111827]">{step.title}</div>
-              {step.note && <p className="mt-0.5 text-[12px] text-[#6B7280]">{step.note}</p>}
+              <div className="mt-1.5 text-[14px] font-semibold text-[var(--ol-card-fg)]">{step.title}</div>
+              {step.note && <p className="mt-0.5 text-[12px] text-[var(--ol-card-muted)]">{step.note}</p>}
             </div>
           )
         })}
+      </div>
+    </section>
+  )
+}
+
+export function ChartCard({ payload }: { title?: string; payload: ChartPayload }) {
+  const max = Math.max(1, ...payload.points.map((p) => p.value))
+  const width = 320
+  const height = 110
+  const padX = 16
+  const stepX = payload.points.length > 1 ? (width - padX * 2) / (payload.points.length - 1) : 0
+
+  return (
+    <section className="rounded-[26px] bg-[var(--ol-card-ice)] p-6 text-[var(--ol-card-fg)]">
+      {payload.kind === 'line' ? (
+        <svg viewBox={`0 0 ${width} ${height}`} className="w-full overflow-visible">
+          <polyline
+            fill="none"
+            stroke="#4F7DF3"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            points={payload.points
+              .map((p, i) => `${padX + i * stepX},${height - 16 - (p.value / max) * (height - 32)}`)
+              .join(' ')}
+          />
+          {payload.points.map((p, i) => {
+            const cx = padX + i * stepX
+            const cy = height - 16 - (p.value / max) * (height - 32)
+            return (
+              <g key={p.label}>
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={p.highlight ? 4.5 : 3}
+                  fill={p.highlight ? '#EF4444' : '#4F7DF3'}
+                />
+                <text
+                  x={cx}
+                  y={height - 1}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fill="currentColor"
+                  opacity={0.55}
+                >
+                  {p.label}
+                </text>
+              </g>
+            )
+          })}
+        </svg>
+      ) : (
+        <div className="flex h-28 items-stretch gap-2.5 pt-2">
+          {payload.points.map((p) => (
+            <div key={p.label} className="flex h-full flex-1 flex-col items-center gap-1.5">
+              <div className="flex w-full flex-1 items-end">
+                <div
+                  className={cn(
+                    'w-full rounded-t-xl transition-all',
+                    p.highlight ? 'bg-[#4F7DF3]' : 'bg-[#4F7DF3]/35',
+                  )}
+                  style={{ height: `${Math.max(10, Math.round((p.value / max) * 100))}%` }}
+                />
+              </div>
+              <span className="text-[11px] text-[var(--ol-card-muted)] tabular-nums">{p.label}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-4 text-[32px] leading-[38px] font-semibold tracking-[-0.02em] tabular-nums">
+        {payload.headline}
+      </div>
+      {payload.subtitle && <p className="mt-1 text-[13px] text-[var(--ol-card-muted)]">{payload.subtitle}</p>}
+    </section>
+  )
+}
+
+export function WorldClockCard({ payload }: { title?: string; payload: WorldClockPayload }) {
+  const hourDeg = payload.hourAngle ?? 126
+  const minuteDeg = payload.minuteAngle ?? 72
+
+  return (
+    <section className="relative overflow-hidden rounded-[26px] bg-[var(--ol-card-night)] p-6 text-[#FFFFFF]">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-35"
+        style={{
+          backgroundImage: 'radial-gradient(#93C5FD 1px, transparent 1px)',
+          backgroundSize: '26px 26px',
+        }}
+      />
+      <div className="relative">
+        <div className="flex justify-center py-2">
+          <svg viewBox="0 0 100 100" className="size-24">
+            <circle cx="50" cy="50" r="42" fill="#FFFFFF" fillOpacity="0.06" stroke="#FFFFFF" strokeOpacity="0.22" strokeWidth="1.5" />
+            <line
+              x1="50"
+              y1="50"
+              x2="50"
+              y2="27"
+              stroke="#FFFFFF"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              transform={`rotate(${hourDeg} 50 50)`}
+            />
+            <line
+              x1="50"
+              y1="50"
+              x2="50"
+              y2="18"
+              stroke="#93C5FD"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              transform={`rotate(${minuteDeg} 50 50)`}
+            />
+            <circle cx="50" cy="50" r="3" fill="#FFFFFF" />
+          </svg>
+        </div>
+
+        <div className="mt-2 text-[40px] leading-[46px] font-semibold tracking-[-0.025em] tabular-nums">
+          {payload.primaryTime}
+        </div>
+        <p className="mt-0.5 text-[14px] text-[#94A3B8]">
+          {payload.subtitle ?? payload.primaryCity}
+        </p>
+
+        {payload.others && payload.others.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {payload.others.map((o) => (
+              <div key={o.city} className="rounded-2xl bg-[#FFFFFF]/8 px-3 py-1.5 text-[12px]">
+                <span className="text-[#94A3B8]">{o.city} </span>
+                <span className="font-semibold text-[#FFFFFF] tabular-nums">{o.time}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+export function EntityGridCard({ payload }: { title?: string; payload: EntityGridPayload }) {
+  return (
+    <section className="rounded-[26px] bg-[var(--ol-card-warm)] p-6 text-[var(--ol-card-fg)]">
+      {payload.headline && (
+        <p className="mb-4 text-[20px] leading-[28px] font-semibold tracking-[-0.015em] text-[var(--ol-card-fg)]">
+          {payload.headline}
+        </p>
+      )}
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        {payload.items.map((item) => (
+          <div key={item.title} className="rounded-2xl bg-[var(--ol-card-inner)] p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-[14px] font-semibold text-[var(--ol-card-fg)]">{item.title}</span>
+              {item.tag && (
+                <span className="shrink-0 rounded-full bg-[var(--ol-card-pill-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ol-card-pill-fg)]">
+                  {item.tag}
+                </span>
+              )}
+            </div>
+            {item.subtitle && <p className="mt-1 text-[12px] text-[var(--ol-card-muted)]">{item.subtitle}</p>}
+            {item.meta && <div className="mt-2 text-[12px] font-medium text-[var(--ol-card-fg)] tabular-nums">{item.meta}</div>}
+          </div>
+        ))}
       </div>
     </section>
   )
@@ -513,5 +713,11 @@ export function GenerativeCard({ card }: { card: CardSchema }): ReactNode {
       return <ComparisonCard title={card.title} payload={card.payload} actions={card.actions} details={card.details} />
     case 'timeline':
       return <TimelineCard title={card.title} payload={card.payload} actions={card.actions} details={card.details} />
+    case 'chart':
+      return <ChartCard title={card.title} payload={card.payload} />
+    case 'world_clock':
+      return <WorldClockCard title={card.title} payload={card.payload} />
+    case 'entity_grid':
+      return <EntityGridCard title={card.title} payload={card.payload} />
   }
 }

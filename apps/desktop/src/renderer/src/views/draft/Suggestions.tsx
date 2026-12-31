@@ -6,7 +6,7 @@
 // empty box to be finished or changed; nothing is sent. They show only while
 // the box is empty.
 
-import { ArrowUpLeft, Bookmark, CalendarClock, FileText, FolderOpen, Globe, Puzzle, Waypoints, type LucideIcon } from 'lucide-react'
+import { Bookmark, CalendarClock, FileText, FolderOpen, Globe, Puzzle, Waypoints, type LucideIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { addDraftFiles, suggestDraft, useDraft } from '../../domains/drafts'
 import { mainSkills, useSkills } from '../../domains/skills'
@@ -14,8 +14,6 @@ import { activeWorkspaces, useWorkspaces } from '../../domains/workspaces'
 import { useT } from '../../i18n'
 import { workspaceCaption, workspaceSource } from '../../i18n/format'
 import { cn } from '@ollupi/ui'
-import { areaFields } from '../common/areas'
-import { useAreaClass } from '../common/useAreaClass'
 
 interface Suggestion {
   key: string
@@ -32,7 +30,6 @@ interface Suggestion {
 const firstSentence = (s: string) => s.split(/(?<=[。.!！?？])\s*|\n/)[0]?.trim() ?? s
 
 export function Suggestions({ draftKey, workspace, hub }: { draftKey: string; workspace: { id: string; name: string } | undefined; hub?: boolean }) {
-  const area = useAreaClass(workspace?.id)
   const m = useT()
   const t = m.conversation.draft.suggest
   const draft = useDraft(draftKey)
@@ -45,7 +42,6 @@ export function Suggestions({ draftKey, workspace, hub }: { draftKey: string; wo
   // cards name the projects it really has.
   const list = useWorkspaces((s) => s.list)
   const projects = activeWorkspaces(list).filter((w) => w.kind === 'project').slice(0, 2)
-  const fields = areaFields(list)
 
   // Keep the composer stationary when typing hides the suggestions.
   const hidden = !!draft.text.trim() || draft.attachments.length > 0
@@ -56,7 +52,6 @@ export function Suggestions({ draftKey, workspace, hub }: { draftKey: string; wo
           key: `project-${w.id}`,
           source: workspaceSource(m, w),
           icon: FolderOpen,
-          area: fields.get(w.id) ?? 'bg-area-1',
           text: t.project(w.name),
           start: t.projectStart(workspaceCaption(m, w)),
         })),
@@ -64,7 +59,7 @@ export function Suggestions({ draftKey, workspace, hub }: { draftKey: string; wo
       ].slice(0, 4)
     : [
         workspace
-          ? { key: 'folder', icon: FolderOpen, source: workspace.name, area: area ?? 'bg-surface', text: t.folder, start: t.folderStart(workspace.name) }
+          ? { key: 'folder', icon: FolderOpen, source: workspace.name, text: t.folder, start: t.folderStart(workspace.name) }
           : { key: 'file', icon: FileText, source: t.fileSource, text: t.file, start: t.fileStart },
         ...(skill ? [{ key: 'skill', icon: Puzzle, source: t.skillSource(skill.name), text: firstSentence(skill.description), start: t.skillStart(skill.name) }] : []),
         { key: 'cron', icon: CalendarClock, source: t.cronSource, text: t.cron, start: t.cron },
@@ -76,24 +71,18 @@ export function Suggestions({ draftKey, workspace, hub }: { draftKey: string; wo
     <ul
       aria-label={t.label}
       inert={hidden}
-      className={cn('mx-auto grid w-full max-w-thread grid-cols-2 gap-x-3 gap-y-1 px-6', hidden && 'invisible')}
+      className={cn('mx-auto flex w-full max-w-thread flex-wrap items-center justify-center gap-2 px-6', hidden && 'invisible')}
     >
       {cards.map((c, i) => (
-        <li key={c.key} className={cn('min-w-0', i >= 2 && 'hidden @3xl/draft:block')}>
+        <li key={c.key} className={cn('min-w-0 max-w-full', i >= 2 && 'hidden @3xl/draft:block')}>
           <button
             type="button"
-            title={c.text}
+            title={`${c.source} · ${c.text}`}
             onClick={() => c.key === 'file' ? file.current?.click() : suggestDraft(draftKey, c.start)}
-            className="group flex h-full min-h-16 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
+            className="group flex max-w-full cursor-pointer items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-left transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
           >
-            <span className={cn('grid size-9 shrink-0 place-items-center rounded-xl text-ink', c.area ?? 'bg-surface')}>
-              <c.icon size={16} aria-hidden />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="line-clamp-2 text-ui font-semibold wrap-anywhere text-fg">{c.text}</span>
-              <span className="truncate text-small text-fg-muted" title={c.source}>{c.source}</span>
-            </span>
-            <ArrowUpLeft size={14} className="shrink-0 text-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden />
+            <c.icon size={14} className="shrink-0 text-fg-muted" aria-hidden />
+            <span className="truncate text-ui font-medium text-fg">{c.text}</span>
           </button>
           {c.key === 'file' && (
             <input

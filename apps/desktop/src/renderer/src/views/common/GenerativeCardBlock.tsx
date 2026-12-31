@@ -39,19 +39,38 @@ export function parseCardSchema(raw: string): CardSchema | undefined {
       if (!Array.isArray(payload.steps)) return undefined
       return { id, type: 'timeline', title, payload: payload as unknown as Extract<CardSchema, { type: 'timeline' }>['payload'] }
     }
+    case 'chart': {
+      if (typeof payload.headline !== 'string' || !Array.isArray(payload.points)) return undefined
+      return { id, type: 'chart', title, payload: payload as unknown as Extract<CardSchema, { type: 'chart' }>['payload'] }
+    }
+    case 'world_clock': {
+      if (typeof payload.primaryTime !== 'string' || typeof payload.primaryCity !== 'string') return undefined
+      return { id, type: 'world_clock', title, payload: payload as unknown as Extract<CardSchema, { type: 'world_clock' }>['payload'] }
+    }
+    case 'entity_grid': {
+      if (!Array.isArray(payload.items)) return undefined
+      return { id, type: 'entity_grid', title, payload: payload as unknown as Extract<CardSchema, { type: 'entity_grid' }>['payload'] }
+    }
     default:
       return undefined
   }
 }
 
 /** Renders an ```ollupi-card fenced block as a GenerativeCard once valid JSON is ready,
- * falling back to CodeBlock if streaming or invalid. */
+ * showing a stippled breathing skeleton while streaming and falling back to CodeBlock if invalid. */
 export function GenerativeCardBlock({ code }: { code: string }) {
   const incomplete = useIsCodeFenceIncomplete()
   const card = useMemo(() => (incomplete ? undefined : parseCardSchema(code)), [code, incomplete])
 
   if (incomplete) {
-    return <div aria-hidden className="my-3 h-36 rounded-[26px] bg-surface" />
+    return (
+      <div
+        aria-hidden
+        className="my-3 flex h-40 max-w-[490px] items-center justify-center overflow-hidden rounded-[26px] bg-surface p-6"
+      >
+        <div className="stipple-skeleton h-full w-full rounded-2xl" />
+      </div>
+    )
   }
 
   if (!card) {

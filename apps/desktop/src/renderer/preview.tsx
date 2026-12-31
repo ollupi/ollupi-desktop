@@ -262,6 +262,59 @@ function PreviewApp() {
         },
       },
     },
+    {
+      prompt: lang === 'zh' ? '东京现在几点？' : 'what time is it in tokyo',
+      card: {
+        id: 'tokyo-clock',
+        type: 'world_clock',
+        payload: {
+          primaryTime: '4:12 AM',
+          primaryCity: 'Tokyo',
+          subtitle: lang === 'zh' ? '明天 · 东京时间' : 'tomorrow, in Tokyo',
+          hourAngle: 126,
+          minuteAngle: 72,
+          others: [
+            { city: lang === 'zh' ? '上海' : 'Shanghai', time: '3:12 AM' },
+            { city: lang === 'zh' ? '旧金山' : 'SF', time: '11:12 AM' },
+          ],
+        },
+      },
+    },
+    {
+      prompt: lang === 'zh' ? '本周每日请求量趋势' : 'weekly request trend',
+      card: {
+        id: 'weekly-chart',
+        type: 'chart',
+        payload: {
+          kind: 'bar',
+          headline: '+42% 周环比',
+          subtitle: lang === 'zh' ? '周四达到本周峰值 1,420 次' : 'Peaked at 1,420 on Thu',
+          points: [
+            { label: 'Mon', value: 640 },
+            { label: 'Tue', value: 820 },
+            { label: 'Wed', value: 910 },
+            { label: 'Thu', value: 1420, highlight: true },
+            { label: 'Fri', value: 1180 },
+          ],
+        },
+      },
+    },
+    {
+      prompt: lang === 'zh' ? '推荐几家适合安静办公的咖啡馆' : 'quiet cafes to work from',
+      card: {
+        id: 'cafe-grid',
+        type: 'entity_grid',
+        payload: {
+          headline: lang === 'zh' ? '精选 4 家安静办公去处' : '4 quiet spots nearby',
+          items: [
+            { title: 'Koffee Mameya', subtitle: lang === 'zh' ? '插座充足 · 安静' : 'Power outlets · Quiet', meta: '¥45 / 人', tag: lang === 'zh' ? '首选' : 'Top' },
+            { title: 'Blue Bottle', subtitle: lang === 'zh' ? '采光好 · Wi-Fi 稳' : 'Bright · Fast Wi-Fi', meta: '¥42 / 人' },
+            { title: 'Metal Hands', subtitle: lang === 'zh' ? '手冲稳定 · 桌大' : 'Large tables', meta: '¥38 / 人' },
+            { title: 'Seesaw', subtitle: lang === 'zh' ? '开会方便' : 'Good for calls', meta: '¥35 / 人' },
+          ],
+        },
+      },
+    },
   ]
 
   return (

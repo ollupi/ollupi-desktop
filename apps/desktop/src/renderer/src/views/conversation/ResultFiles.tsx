@@ -26,7 +26,13 @@ export function ResultFiles({ paths }: { paths: string[] }) {
   const id = useId()
   if (paths.length === 0) return null
   return (
-    <div className="w-full max-w-130 rounded-2xl bg-surface p-1">
+    <div className="w-full max-w-130 rounded-3xl bg-surface p-1.5">
+      {paths.length > 1 && (
+        <div className="flex items-baseline justify-between px-3 pt-2 pb-1">
+          <span className="text-display text-fg tabular-nums">{paths.length}</span>
+          <span className="text-caption text-fg-muted">files</span>
+        </div>
+      )}
       <ul id={id}>
         {(expanded ? paths : paths.slice(0, SHOWN)).map((path) => {
           // ollupi names a file inside the workspace relative to its root.

@@ -36,7 +36,16 @@ export function UserMessage({ item, editable }: { item: ItemRow; editable?: bool
       {item.text ? (
         <div className="flex max-w-full items-end gap-1">
           {actions}
-          <div className="selectable max-w-130 min-w-0 rounded-2xl rounded-br-md bg-surface px-4.5 py-3 text-body break-words whitespace-pre-wrap text-fg">{item.text}</div>
+          <div
+            className={cn(
+              'selectable max-w-130 min-w-0 bg-[var(--ol-card-pill-bg)] text-body break-words whitespace-pre-wrap text-[var(--ol-card-pill-fg)]',
+              !item.text.includes('\n') && item.text.length <= 42
+                ? 'rounded-full px-5 py-2.5'
+                : 'rounded-3xl rounded-br-md px-4.5 py-3',
+            )}
+          >
+            {item.text}
+          </div>
         </div>
       ) : (
         edit && actions

@@ -429,9 +429,51 @@
 .breathe {
   animation: breathe 1600ms ease-in-out infinite;
 }
+
+/* Atmospheric Generative UI card palette (light pastel in light mode, deep moody in dark mode). */
+:root {
+  --ol-card-mint: #ecf8f1;
+  --ol-card-ice: #eff4fc;
+  --ol-card-lavender: #f5f3ff;
+  --ol-card-warm: #f7f7f5;
+  --ol-card-night: #0b1224;
+  --ol-card-fg: #111827;
+  --ol-card-muted: #525b6c;
+  --ol-card-inner: #ffffff;
+  --ol-card-inner-soft: rgba(255, 255, 255, 0.65);
+  --ol-card-row-border: rgba(17, 24, 39, 0.06);
+  --ol-card-pill-bg: #111111;
+  --ol-card-pill-fg: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ol-card-mint: #13251e;
+    --ol-card-ice: #141f33;
+    --ol-card-lavender: #1d1a2e;
+    --ol-card-warm: #1d1f23;
+    --ol-card-night: #090e1c;
+    --ol-card-fg: #f1f5f9;
+    --ol-card-muted: #94a3b8;
+    --ol-card-inner: rgba(255, 255, 255, 0.07);
+    --ol-card-inner-soft: rgba(255, 255, 255, 0.045);
+    --ol-card-row-border: rgba(255, 255, 255, 0.08);
+    --ol-card-pill-bg: #f1f5f9;
+    --ol-card-pill-fg: #0f172a;
+  }
+}
+
+.stipple-skeleton {
+  background-image: radial-gradient(var(--color-fg-subtle) 1.25px, transparent 1.25px);
+  background-size: 14px 14px;
+  opacity: 0.25;
+  animation: breathe 1600ms ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .loader > span > span,
-  .breathe {
+  .breathe,
+  .stipple-skeleton {
     animation: none;
   }
   .loader > span > span {

@@ -50,6 +50,30 @@ describe('parseCardSchema', () => {
     expect(timeline?.type).toBe('timeline')
   })
 
+  it('parses chart, world_clock, and entity_grid cards', () => {
+    const chart = parseCardSchema(
+      JSON.stringify({
+        type: 'chart',
+        payload: { kind: 'bar', headline: '+42%', points: [{ label: 'Mon', value: 10 }] },
+      }),
+    )
+    const clock = parseCardSchema(
+      JSON.stringify({
+        type: 'world_clock',
+        payload: { primaryTime: '4:12 AM', primaryCity: 'Tokyo' },
+      }),
+    )
+    const grid = parseCardSchema(
+      JSON.stringify({
+        type: 'entity_grid',
+        payload: { items: [{ title: 'Cafe A' }] },
+      }),
+    )
+    expect(chart?.type).toBe('chart')
+    expect(clock?.type).toBe('world_clock')
+    expect(grid?.type).toBe('entity_grid')
+  })
+
   it('returns undefined for invalid JSON or unknown card types', () => {
     expect(parseCardSchema('{broken')).toBeUndefined()
     expect(parseCardSchema(JSON.stringify({ type: 'unknown', payload: {} }))).toBeUndefined()
