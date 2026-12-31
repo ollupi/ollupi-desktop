@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import { parseCardSchema } from './GenerativeCardBlock'
+
+describe('parseCardSchema', () => {
+  it('parses a valid metric card', () => {
+    const card = parseCardSchema(
+      JSON.stringify({
+        id: 'split-1',
+        type: 'metric',
+        payload: { value: '$55.20', label: 'each, with the tip' },
+      }),
+    )
+    expect(card).toEqual({
+      id: 'split-1',
+      type: 'metric',
+      title: undefined,
+      payload: { value: '$55.20', label: 'each, with the tip' },
+    })
+  })
+
+  it('parses a valid status_digest card', () => {
+    const card = parseCardSchema(
+      JSON.stringify({
+        type: 'status_digest',
+        payload: {
+          status: 'ok',
+          headline: 'All 3 checks passed',
+          highlights: [{ label: 'Site', detail: '200 OK' }],
+        },
+      }),
+    )
+    expect(card?.type).toBe('status_digest')
+    expect(card?.id).toBe('card')
+  })
+
+  it('parses valid comparison and timeline cards', () => {
+    const comparison = parseCardSchema(
+      JSON.stringify({
+        type: 'comparison',
+        payload: { items: [{ id: 'a', name: 'A' }], dimensions: [{ label: 'Cost', values: { a: '$10' } }] },
+      }),
+    )
+    const timeline = parseCardSchema(
+      JSON.stringify({
+        type: 'timeline',
+        payload: { steps: [{ timeOrStep: '10:00', title: 'Start' }] },
+      }),
+    )
+    expect(comparison?.type).toBe('comparison')
+    expect(timeline?.type).toBe('timeline')
+  })
+
+  it('returns undefined for invalid JSON or unknown card types', () => {
+    expect(parseCardSchema('{broken')).toBeUndefined()
+    expect(parseCardSchema(JSON.stringify({ type: 'unknown', payload: {} }))).toBeUndefined()
+    expect(parseCardSchema(JSON.stringify({ type: 'metric', payload: {} }))).toBeUndefined()
+  })
+})

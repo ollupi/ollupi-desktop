@@ -22,6 +22,7 @@ import { remarkCjkAutolink } from './cjkAutolink'
 import { ReplyPath, ThreadWorkspace } from './FileLink'
 import { CachedVideo } from './CachedVideo'
 import { MermaidBlock } from './Mermaid'
+import { GenerativeCardBlock } from './GenerativeCardBlock'
 import { CodeBlock } from './CodeBlock'
 
 type Hast = { properties?: { className?: unknown } } | undefined
@@ -55,7 +56,9 @@ const components: Components = {
   code: ({ className, children }) => {
     const language = /language-([\w-]+)/.exec(className ?? '')?.[1]
     const code = flatten(children).replace(/\n$/, '')
-    return language === 'mermaid' ? <MermaidBlock code={code} /> : <CodeBlock code={code} label={language} />
+    if (language === 'mermaid') return <MermaidBlock code={code} />
+    if (language === 'ollupi-card') return <GenerativeCardBlock code={code} />
+    return <CodeBlock code={code} label={language} />
   },
   // Inline code that names a workspace file links to it.
   inlineCode: ({ children }) => (

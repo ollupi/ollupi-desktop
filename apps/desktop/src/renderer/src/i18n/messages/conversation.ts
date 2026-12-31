@@ -363,7 +363,7 @@ export const en = {
   /** How a conversation names a scope of its memories: global, and its
    * own, which is its workspace's. */
   memoryScope: {
-    global: 'All conversations in this profile',
+    global: 'Profile',
     workspace: 'This workspace',
   },
   activity: {
@@ -828,7 +828,7 @@ export const zh: typeof en = {
     compaction: '压缩了之前的上下文',
   },
   memoryScope: {
-    global: '此身份的所有会话',
+    global: '用户画像',
     workspace: '本工作区',
   },
   activity: {

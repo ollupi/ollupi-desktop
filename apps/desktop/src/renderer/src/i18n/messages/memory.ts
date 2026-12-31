@@ -16,11 +16,9 @@ export const en = {
     restore: 'Restore and protect',
     reviewHint: 'The learning model checks for duplicates and outdated information within each scope. You can restore retired entries.',
     scope: 'Scope',
-    // A tab's name: the page is the profile's already.
-    global: 'All conversations',
+    global: 'Profile',
     emptyHere: 'Nothing remembered in this scope',
-    emptyHereHint:
-      'Memories are kept for all conversations in this profile, for conversations outside workspaces, or per workspace; other scopes have some. Choose a different scope.',
+    emptyHereHint: 'Profile holds personal facts and preferences. Each workspace keeps its own notes. Switch scopes to see other memories.',
     emptyYet: 'Nothing remembered yet',
     emptyYetHint: 'Memories are distilled from finished turns once a model to learn with is chosen.',
     search: 'Search this scope',
@@ -30,7 +28,7 @@ export const en = {
     noMatch: 'No memory here matches.',
   },
   status: {
-    active: (n: number) => (n === 1 ? '1 in this profile' : `${n} in this profile`),
+    active: (n: number) => `${n} across all scopes`,
     pending: (n: number) => (n === 1 ? '1 turn to learn from' : `${n} turns to learn from`),
     /** What went wrong while learning, by the code ollupi gives the failure;
      * said of no time, as both the current failure and a skip use it. */
@@ -57,8 +55,8 @@ export const en = {
     editedByYou: 'Edited by you',
     more: 'Show all',
     less: 'Show less',
-    toGlobal: 'Move to all conversations in this profile',
-    toGlobalHint: 'Every conversation of this profile will use it; you can move it back',
+    toGlobal: 'Move to Profile',
+    toGlobalHint: 'This memory will be available across workspaces. You can move it back later.',
     backTo: (place: string) => `Move back to ${place}`,
     /** What moving back means, by where the memory came from. */
     backToGeneralHint: 'Only conversations outside any workspace will use it',
@@ -93,9 +91,9 @@ export const zh: typeof en = {
     restore: '恢复并保护',
     reviewHint: '学习模型会在各个范围内分别检查重复和过时的记忆。已撤下的条目可以恢复。',
     scope: '范围',
-    global: '所有会话',
+    global: '用户画像',
     emptyHere: '这个范围里还没有记忆',
-    emptyHereHint: '记忆按此身份的所有会话、工作区之外的会话或各个工作区分别保存；可以切换范围查看其他记忆。',
+    emptyHereHint: '用户画像保存你的个人信息和偏好，各工作区分别保存项目记忆。切换范围可以查看其他记忆。',
     emptyYet: '还没有记忆',
     emptyYetHint: '在「记忆设置」里开启学习并选择模型，Ollupi 就能从对话中记住你的偏好。',
     search: '搜索当前范围的记忆',
@@ -126,8 +124,8 @@ export const zh: typeof en = {
     editedByYou: '你改过',
     more: '展开',
     less: '收起',
-    toGlobal: '移到此身份的所有会话',
-    toGlobalHint: '此身份的所有会话都会用到这条记忆，之后可以移回来',
+    toGlobal: '移到用户画像',
+    toGlobalHint: '此身份下的各个工作区都能使用这条记忆，之后可以移回来。',
     backTo: (place) => `移回${place}`,
     backToGeneralHint: '只在不属于任何工作区的会话里使用',
     backToWorkspaceHint: (workspace) => `只在「${workspace}」的会话里使用`,
