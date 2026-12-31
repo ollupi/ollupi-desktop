@@ -407,7 +407,8 @@ agent 产出的每一块用同一个骨架，区别只在重量：
 
 - **输入框 / 下拉框 / 多行文本**：无边框的井——`bg-selected rounded-lg px-3.5 text-ui`（多行 `rounded-xl`）；占位符 `fg-muted`；聚焦 `ring-3 ring-focus`。命令、路径、JSON 用 `font-mono`。搜索框用 `rounded-lg bg-surface`。
 - **错误**：`Field` 的 `error`，井外一圈 `ring-danger`，下方 `text-small text-danger` 说清哪里不对、怎么改；失焦或提交时校验。
-- **开关 vs 复选框**：立即生效用开关（开是苔色），需要统一保存的表单用复选框（`accent-ink`）。
+- **开关 vs 复选框**：立即生效用开关，需要统一保存的表单用复选框（`accent-ink`）。
+- **开关**（44 × 24）：开启时轨道用 `ink`，滑块在右，小狼沿用应用图标的歪头、左金右蓝的眼睛和搭在窗沿的前爪。关闭时滑块滚到左侧，小狼闭眼，盖上随主题配色的小被子。悬停在关闭的开关上时，金色眼睛短暂睁开一次。禁用时不回应悬停，减少动态效果时直接显示终态。滑块位置始终由 `aria-checked` 决定。
 - **设置行**：左边标签 + 说明（`text-small fg-muted`），右边控件，行高至少 44、`px-5 py-3`。多行组成一张 `management-card`，行间用细线分隔。
 - **必填** 不打星号；可选字段在标签后写"（可选）"，`fg-subtle`。
 

@@ -324,6 +324,73 @@
   box-shadow: var(--ol-sheet-shadow);
 }
 
+/* Switching off rolls the companion onto its side before the quilt slides in.
+   Transitions follow aria-checked, including reversals and external updates. */
+.switch-companion {
+  transform-origin: 12px 12px;
+  transform: rotate(-90deg);
+}
+.switch-quilt {
+  color: color-mix(in srgb, var(--ol-ink) 26%, var(--ol-raised));
+}
+.switch-eye {
+  transform: scaleY(0);
+}
+.wolf-switch[aria-checked='true'] {
+  .switch-companion {
+    transform: translateX(20px);
+  }
+  .switch-quilt {
+    transform: translateX(29px);
+  }
+  .switch-eye {
+    transform: scaleY(1);
+  }
+  .switch-lid {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .switch-companion {
+    transition: transform 240ms var(--ease-standard);
+  }
+  .switch-quilt {
+    transition: transform 200ms 110ms var(--ease-standard);
+  }
+  .switch-eye {
+    transition: transform 100ms 120ms var(--ease-standard);
+  }
+  .switch-lid {
+    transition: opacity 80ms 160ms;
+  }
+  .wolf-switch[aria-checked='true'] {
+    .switch-quilt {
+      transition-delay: 0ms;
+    }
+    .switch-companion {
+      transition-delay: 50ms;
+    }
+    .switch-eye {
+      transition-delay: 160ms;
+    }
+  }
+  /* One brief peek, even if the pointer stays over the switch. */
+  @keyframes switch-peek {
+    20%, 75% { transform: scaleY(0.68); }
+  }
+  @keyframes switch-lift-lid {
+    20%, 75% { opacity: 0; }
+  }
+  .wolf-switch[aria-checked='false']:enabled:hover .switch-peek {
+    .switch-eye {
+      animation: switch-peek 640ms 420ms;
+    }
+    .switch-lid {
+      animation: switch-lift-lid 640ms 420ms;
+    }
+  }
+}
+
 /* Loader (loader.tsx): hidden for its first 300ms, then three dots
    brighten one after another and fade back, in a slow breath. */
 @keyframes loader-appear {

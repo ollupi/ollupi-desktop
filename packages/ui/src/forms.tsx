@@ -98,14 +98,52 @@ export function Switch({ checked, onChange, label, disabled }: SwitchProps) {
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition duration-160 ease-standard disabled:opacity-50',
+        'wolf-switch inline-flex h-6 w-11 shrink-0 overflow-hidden rounded-full transition-colors duration-160 ease-standard motion-reduce:transition-none disabled:opacity-50',
         'focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none',
         // On is moss, the action's colour; the ochre signal is only for what needs the person.
         checked ? 'bg-ink' : 'bg-line-strong',
       )}
     >
-      <span className={cn('size-4 rounded-full bg-knob shadow-sm transition duration-160 ease-standard', checked ? 'translate-x-4.5' : 'translate-x-0.5')} />
+      <svg aria-hidden="true" viewBox="0 0 44 24" className="pointer-events-none size-full">
+        <g className="switch-companion">
+          <circle cx="12" cy="12" r="10" className="fill-knob" />
+          {/* A small-scale version of the Dock icon, with the same left and right eyes. */}
+          <g transform="rotate(8 12 12)" fill="#1B172C">
+            <path d="M5.5 18.8C6.9 15 4.1 14 5 10C5.5 8 5.1 4.8 6.6 4.6C8.3 4.3 9.4 7.3 11.5 7.3S15 4.3 16.7 4.5C18.4 4.7 17.8 8.8 18.6 11.2Q19.8 15 16 18Z" />
+            <WolfEye side="left" />
+            <WolfEye side="right" />
+            <ellipse cx="12.4" cy="14" rx="1" ry=".72" fill="#E7C3B2" />
+          </g>
+          <g transform="rotate(-5 12 12)" fill="#29223E">
+            <path d="M3.34 17H20.66A10 10 0 0 1 3.34 17" fill="#FFDAB1" />
+            <rect x="5" y="15.5" width="4.6" height="4" rx="1.8" />
+            <rect x="14.4" y="15.5" width="4.6" height="4" rx="1.8" />
+          </g>
+        </g>
+        <g className="switch-quilt">
+          <path d="M17 0Q13.5 12 17 24H44V0Z" fill="color-mix(in srgb, var(--ol-knob) 75%, currentColor)" />
+          <path d="M20 0Q16 12 20 24H44V0Z" fill="currentColor" />
+        </g>
+      </svg>
     </button>
+  )
+}
+
+function WolfEye({ side }: { side: 'left' | 'right' }) {
+  const left = side === 'left'
+  return (
+    <g
+      className={left ? 'switch-peek' : undefined}
+      transform={`translate(${left ? 9.3 : 14.7} 11.4)`}
+      color={left ? '#F2C06B' : '#72C5FF'}
+    >
+      <path className="switch-lid" d="M-1.6 0Q0 1.6 1.6 0" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" fill="none" />
+      <g className="switch-eye">
+        <circle r="2.1" fill="currentColor" />
+        <circle cx=".25" cy="-.2" r="1.1" />
+        <circle cx=".65" cy="-.7" r=".36" fill="white" />
+      </g>
+    </g>
   )
 }
 
