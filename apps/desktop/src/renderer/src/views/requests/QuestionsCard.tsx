@@ -31,10 +31,10 @@ export function QuestionsCard({ request }: { request: Extract<PendingRequest, { 
         status={!single && m.requests.questions.progress(answered, questions.length)}
         actions={
           <>
-            <Button variant="ghost" onClick={request.skip}>
+            <Button variant="ghost" className="rounded-full" onClick={request.skip}>
               {m.requests.questions.skip}
             </Button>
-            <Button variant="primary" disabled={answered < questions.length} onClick={submit}>
+            <Button variant="primary" className="rounded-full" disabled={answered < questions.length} onClick={submit}>
               {m.requests.questions.submit}
             </Button>
           </>

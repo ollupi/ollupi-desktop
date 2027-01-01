@@ -18,17 +18,17 @@ export function RadarScreen() {
         )}
         <div className="no-drag ml-auto">
           {running ? (
-            <Button size="sm" onClick={() => void openThread(running)}>{pick('查看本轮浏览', 'View current scan')}</Button>
+            <Button size="sm" className="rounded-full" onClick={() => void openThread(running)}>{pick('查看本轮浏览', 'View current scan')}</Button>
           ) : (
-            <Button size="sm" variant="primary" disabled={!model || busy || !focus.trim() || !projects.length} loading={busy} onClick={() => submit(true)}>
+            <Button size="sm" variant="primary" className="rounded-full" disabled={!model || busy || !focus.trim() || !projects.length} loading={busy} onClick={() => submit(true)}>
               {dirty ? pick('保存并浏览', 'Save and scan') : pick('浏览一轮', 'Scan once')}
             </Button>
           )}
         </div>
       </header>
       <div className="scroll-centered min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 pb-10 pt-3">
-          <section className="flex flex-col gap-3">
+        <div className="mx-auto flex max-w-3xl flex-col gap-5 px-6 pb-10 pt-3">
+          <section className="flex flex-col gap-3 rounded-[26px] bg-surface p-5">
             <label htmlFor="focus" className="text-ui font-semibold">
               {pick('在 X 上关注什么？', 'What should Radar look for on X?')}
             </label>
@@ -39,6 +39,7 @@ export function RadarScreen() {
               maxLength={20000}
               value={focus}
               onChange={(e) => setFocus(e.target.value)}
+              className="rounded-2xl bg-canvas"
               placeholder={pick(
                 '例如，把 Agent 开发岗位交给 me，把有实测数据的推理优化交给 ollupi-model。跳过营销和重复转载。',
                 'For example, send engineering jobs to me and inference benchmarks to ollupi-model. Skip ads and reposts.',
@@ -51,7 +52,7 @@ export function RadarScreen() {
                   'Radar reads your X timeline and starts a research conversation in the best matching project for each worthwhile new post.',
                 )}
               </p>
-              <Button size="sm" disabled={busy || !dirty || !focus.trim()} onClick={() => submit(false)}>
+              <Button size="sm" className="rounded-full bg-canvas hover:bg-raised" disabled={busy || !dirty || !focus.trim()} onClick={() => submit(false)}>
                 {pick('保存说明', 'Save focus')}
               </Button>
             </div>
@@ -62,7 +63,7 @@ export function RadarScreen() {
             )}
             {!projects.length && <p className="text-small text-fg-muted">{pick('请先添加一个项目来接收推文。', 'Add a project to receive posts first.')}</p>}
           </section>
-          <section className="flex flex-col gap-3 border-t border-line pt-5">
+          <section className="flex flex-col gap-3.5 rounded-[26px] bg-surface p-5">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-ui font-semibold text-fg">{pick('Radar 专用工作区', 'Dedicated Radar workspace')}</h2>
@@ -73,12 +74,13 @@ export function RadarScreen() {
                 </p>
               </div>
               {radarWorkspace ? (
-                <Button size="sm" onClick={() => go({ kind: 'draft', workspaceId: radarWorkspace.id })}>
+                <Button size="sm" className="rounded-full bg-canvas hover:bg-raised" onClick={() => go({ kind: 'draft', workspaceId: radarWorkspace.id })}>
                   {pick('打开工作区', 'Open workspace')}
                 </Button>
               ) : (
                 <Button
                   size="sm"
+                  className="rounded-full bg-canvas hover:bg-raised"
                   disabled={busy}
                   onClick={() => void createWorkspace()}
                 >
@@ -87,7 +89,7 @@ export function RadarScreen() {
               )}
             </div>
             {scanThreads.length > 0 && (
-              <ul className="management-card flex flex-col divide-y divide-line">
+              <ul className="flex flex-col gap-1.5 rounded-2xl bg-canvas p-1.5">
                 {scanThreads.map((thread) => (
                   <li key={thread.id}>
                     <button

@@ -1,6 +1,8 @@
 import { GenerativeCard, type CardDetails, type CardSchema } from '@ollupi/ui'
 import { useMemo } from 'react'
 import { useIsCodeFenceIncomplete } from 'streamdown'
+import { suggestDraft } from '../../domains/drafts'
+import { useOpenThreadId } from '../../domains/navigation'
 import { useT } from '../../i18n'
 import { CodeBlock, CopyButton } from './CodeBlock'
 
@@ -20,7 +22,12 @@ export function parseCardSchema(raw: string): CardSchema | undefined {
   try {
     parsed = JSON.parse(raw)
   } catch {
-    return undefined
+    try {
+      // Models occasionally leave trailing commas before closing braces/brackets.
+      parsed = JSON.parse(raw.replace(/,(\s*[}\]])/g, '$1'))
+    } catch {
+      return undefined
+    }
   }
   if (!isRecord(parsed)) return undefined
   const { type, payload } = parsed
@@ -68,6 +75,7 @@ export function parseCardSchema(raw: string): CardSchema | undefined {
  * showing a stippled breathing skeleton while streaming and falling back to CodeBlock if invalid. */
 export function GenerativeCardBlock({ code }: { code: string }) {
   const m = useT()
+  const threadId = useOpenThreadId()
   const incomplete = useIsCodeFenceIncomplete()
   const card = useMemo(() => (incomplete ? undefined : parseCardSchema(code)), [code, incomplete])
 
@@ -87,10 +95,11 @@ export function GenerativeCardBlock({ code }: { code: string }) {
   }
 
   const wide = card.type === 'comparison' || card.type === 'entity_grid'
+  const onSelectPrompt = threadId ? (item: string) => suggestDraft(threadId, `继续说说「${item}」：`) : undefined
 
   return (
     <div className={`group relative my-3 ${wide ? 'max-w-[540px]' : 'max-w-[490px]'}`}>
-      <GenerativeCard card={card} />
+      <GenerativeCard card={card} onSelectPrompt={onSelectPrompt} />
       <div className="absolute top-3 right-3 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
         <CopyButton text={code} label={m.conversation.timeline.copyMessage} />
       </div>

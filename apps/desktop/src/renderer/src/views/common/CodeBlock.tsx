@@ -19,8 +19,8 @@ export function CodeBlock({ code, label }: { code: string; label?: string }) {
   const { ref, near } = useNearViewport<HTMLDivElement>()
   const html = useHighlighted(near && !streaming ? code : undefined, label)
   return (
-    <div ref={ref}>
-      <Block label={<span className="font-mono">{label || 'text'}</span>} actions={<CopyButton text={code} />}>
+    <div ref={ref} className="group relative">
+      <Block className="rounded-2xl p-4">
         {html ? (
           // Scrolled across the block's padding, so a shaded line reaches its edges.
           <div className="selectable -mx-3 overflow-x-auto px-3 font-mono text-ui" dangerouslySetInnerHTML={{ __html: html }} />
@@ -30,6 +30,10 @@ export function CodeBlock({ code, label }: { code: string; label?: string }) {
           </pre>
         )}
       </Block>
+      <div className="absolute top-2.5 right-2.5 flex items-center gap-1 rounded-full bg-canvas/90 px-2 py-0.5 opacity-0 shadow-xs transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+        {label && <span className="pl-1 font-mono text-caption text-fg-subtle">{label}</span>}
+        <CopyButton text={code} />
+      </div>
     </div>
   )
 }

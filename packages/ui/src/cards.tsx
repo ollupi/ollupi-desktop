@@ -386,11 +386,13 @@ const dotColor = {
 
 export function StatusDigestCard({
   payload,
+  onSelectPrompt,
 }: {
   title?: string
   payload: StatusDigestPayload
   actions?: CardAction[]
   details?: CardDetails
+  onSelectPrompt?: (prompt: string) => void
 }) {
   return (
     <section className="relative overflow-hidden rounded-[26px] bg-[var(--ol-card-night)] p-6 text-[#FFFFFF]">
@@ -416,15 +418,30 @@ export function StatusDigestCard({
         </p>
 
         <div className="mt-5 flex flex-col gap-2.5">
-          {payload.highlights.map((item) => (
-            <div key={item.label} className="flex items-center justify-between gap-3 rounded-2xl bg-[#FFFFFF]/8 px-3.5 py-2.5">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className={cn('size-2 shrink-0 rounded-full', dotColor[item.tone ?? 'default'])} />
-                <span className="truncate text-[13px] font-medium text-[#FFFFFF]">{item.label}</span>
+          {payload.highlights.map((item) =>
+            onSelectPrompt ? (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => onSelectPrompt(item.label)}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl bg-[#FFFFFF]/8 px-3.5 py-2.5 text-left transition-colors hover:bg-[#FFFFFF]/14 focus-visible:ring-2 focus-visible:ring-[#FFFFFF]/40 focus-visible:outline-none"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className={cn('size-2 shrink-0 rounded-full', dotColor[item.tone ?? 'default'])} />
+                  <span className="truncate text-[13px] font-medium text-[#FFFFFF]">{item.label}</span>
+                </div>
+                <span className="shrink-0 text-[13px] text-[#CBD5E1] tabular-nums">{item.detail}</span>
+              </button>
+            ) : (
+              <div key={item.label} className="flex items-center justify-between gap-3 rounded-2xl bg-[#FFFFFF]/8 px-3.5 py-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className={cn('size-2 shrink-0 rounded-full', dotColor[item.tone ?? 'default'])} />
+                  <span className="truncate text-[13px] font-medium text-[#FFFFFF]">{item.label}</span>
+                </div>
+                <span className="shrink-0 text-[13px] text-[#CBD5E1] tabular-nums">{item.detail}</span>
               </div>
-              <span className="shrink-0 text-[13px] text-[#CBD5E1] tabular-nums">{item.detail}</span>
-            </div>
-          ))}
+            ),
+          )}
         </div>
       </div>
     </section>
@@ -433,11 +450,13 @@ export function StatusDigestCard({
 
 export function ComparisonCard({
   payload,
+  onSelectPrompt,
 }: {
   title?: string
   payload: ComparisonPayload
   actions?: CardAction[]
   details?: CardDetails
+  onSelectPrompt?: (prompt: string) => void
 }) {
   return (
     <section className="rounded-[26px] bg-[var(--ol-card-warm)] p-6 text-[var(--ol-card-fg)]">
@@ -454,14 +473,29 @@ export function ComparisonCard({
               <th className="px-3 py-2 text-[11px] font-medium text-[var(--ol-card-muted)]" />
               {payload.items.map((item) => (
                 <th key={item.id} className="px-3 py-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[13px] font-semibold text-[var(--ol-card-fg)]">{item.name}</span>
-                    {item.recommended && (
-                      <span className="rounded-full bg-[var(--ol-card-pill-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ol-card-pill-fg)]">
-                        {item.badge ?? 'Pick'}
-                      </span>
-                    )}
-                  </div>
+                  {onSelectPrompt ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectPrompt(item.name)}
+                      className="flex cursor-pointer items-center gap-1.5 rounded-lg px-1 py-0.5 transition-colors hover:bg-[var(--ol-card-inner-soft)] focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+                    >
+                      <span className="text-[13px] font-semibold text-[var(--ol-card-fg)]">{item.name}</span>
+                      {item.recommended && (
+                        <span className="rounded-full bg-[var(--ol-card-pill-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ol-card-pill-fg)]">
+                          {item.badge ?? 'Pick'}
+                        </span>
+                      )}
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[13px] font-semibold text-[var(--ol-card-fg)]">{item.name}</span>
+                      {item.recommended && (
+                        <span className="rounded-full bg-[var(--ol-card-pill-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ol-card-pill-fg)]">
+                          {item.badge ?? 'Pick'}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </th>
               ))}
             </tr>
@@ -688,7 +722,14 @@ export function WorldClockCard({ payload }: { title?: string; payload: WorldCloc
   )
 }
 
-export function EntityGridCard({ payload }: { title?: string; payload: EntityGridPayload }) {
+export function EntityGridCard({
+  payload,
+  onSelectPrompt,
+}: {
+  title?: string
+  payload: EntityGridPayload
+  onSelectPrompt?: (prompt: string) => void
+}) {
   const items = payload.items.slice(0, 8)
   return (
     <section className="rounded-[26px] bg-[var(--ol-card-warm)] p-6 text-[var(--ol-card-fg)]">
@@ -698,33 +739,55 @@ export function EntityGridCard({ payload }: { title?: string; payload: EntityGri
         </p>
       )}
       <div className="grid gap-2.5 sm:grid-cols-2">
-        {items.map((item, index) => (
-          <div key={`${item.title}-${index}`} className="rounded-2xl bg-[var(--ol-card-inner)] p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-[14px] font-semibold text-[var(--ol-card-fg)]">{item.title}</span>
-              {item.tag && (
-                <span className="shrink-0 rounded-full bg-[var(--ol-card-pill-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ol-card-pill-fg)]">
-                  {item.tag}
-                </span>
-              )}
+        {items.map((item, index) => {
+          const inner = (
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-[14px] font-semibold text-[var(--ol-card-fg)]">{item.title}</span>
+                {item.tag && (
+                  <span className="shrink-0 rounded-full bg-[var(--ol-card-pill-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ol-card-pill-fg)]">
+                    {item.tag}
+                  </span>
+                )}
+              </div>
+              {item.subtitle && <p className="mt-1 text-[12px] text-[var(--ol-card-muted)]">{item.subtitle}</p>}
+              {item.meta && <div className="mt-2 text-[12px] font-medium text-[var(--ol-card-fg)] tabular-nums">{item.meta}</div>}
+            </>
+          )
+          return onSelectPrompt ? (
+            <button
+              key={`${item.title}-${index}`}
+              type="button"
+              onClick={() => onSelectPrompt(item.title)}
+              className="cursor-pointer rounded-2xl bg-[var(--ol-card-inner)] p-3.5 text-left shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-transform duration-100 hover:scale-[1.01] focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+            >
+              {inner}
+            </button>
+          ) : (
+            <div key={`${item.title}-${index}`} className="rounded-2xl bg-[var(--ol-card-inner)] p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+              {inner}
             </div>
-            {item.subtitle && <p className="mt-1 text-[12px] text-[var(--ol-card-muted)]">{item.subtitle}</p>}
-            {item.meta && <div className="mt-2 text-[12px] font-medium text-[var(--ol-card-fg)] tabular-nums">{item.meta}</div>}
-          </div>
-        ))}
+          )
+        })}
       </div>
     </section>
   )
 }
 
-export function GenerativeCard({ card }: { card: CardSchema }): ReactNode {
+export function GenerativeCard({
+  card,
+  onSelectPrompt,
+}: {
+  card: CardSchema
+  onSelectPrompt?: (prompt: string) => void
+}): ReactNode {
   switch (card.type) {
     case 'metric':
       return <MetricCard title={card.title} payload={card.payload} actions={card.actions} details={card.details} />
     case 'status_digest':
-      return <StatusDigestCard title={card.title} payload={card.payload} actions={card.actions} details={card.details} />
+      return <StatusDigestCard title={card.title} payload={card.payload} actions={card.actions} details={card.details} onSelectPrompt={onSelectPrompt} />
     case 'comparison':
-      return <ComparisonCard title={card.title} payload={card.payload} actions={card.actions} details={card.details} />
+      return <ComparisonCard title={card.title} payload={card.payload} actions={card.actions} details={card.details} onSelectPrompt={onSelectPrompt} />
     case 'timeline':
       return <TimelineCard title={card.title} payload={card.payload} actions={card.actions} details={card.details} />
     case 'chart':
@@ -732,6 +795,6 @@ export function GenerativeCard({ card }: { card: CardSchema }): ReactNode {
     case 'world_clock':
       return <WorldClockCard title={card.title} payload={card.payload} />
     case 'entity_grid':
-      return <EntityGridCard title={card.title} payload={card.payload} />
+      return <EntityGridCard title={card.title} payload={card.payload} onSelectPrompt={onSelectPrompt} />
   }
 }

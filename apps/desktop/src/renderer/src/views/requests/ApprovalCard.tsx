@@ -76,7 +76,7 @@ export function ApprovalCard({ request }: { request: Extract<PendingRequest, { k
       size="md"
       variant={variant(d)}
       // On the signal's field the quieter answers sit on the sheet's colour.
-      className={cn(variant(d) === 'secondary' && 'bg-canvas hover:bg-raised', d === 'acceptAlways' && 'h-auto min-h-8 max-w-full py-1.5 wrap-anywhere whitespace-normal')}
+      className={cn('rounded-full', variant(d) === 'secondary' && 'bg-canvas hover:bg-raised', d === 'acceptAlways' && 'h-auto min-h-8 max-w-full py-1.5 wrap-anywhere whitespace-normal')}
       onClick={() => request.respond(d)}
     >
       {label(d)}

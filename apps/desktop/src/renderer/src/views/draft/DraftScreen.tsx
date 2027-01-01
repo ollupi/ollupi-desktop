@@ -62,7 +62,17 @@ export function DraftScreen({ workspaceId }: { workspaceId: string | undefined }
         <div className="relative min-h-0 flex-1">
           <div className="h-full overflow-y-auto">
             <div className="flex min-h-full flex-col items-center justify-center pt-4 pb-20 [@media(max-height:740px)]:pb-6">
-              <div className="mb-8 flex w-full max-w-thread flex-col items-center gap-2 px-28 text-center">
+              <div className="relative mb-6 flex w-full max-w-thread flex-col items-center gap-2 px-28 text-center">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute -top-6 h-36 w-72 rounded-full opacity-20"
+                  style={{
+                    backgroundImage: 'radial-gradient(var(--color-fg-subtle) 1px, transparent 1px)',
+                    backgroundSize: '14px 14px',
+                    maskImage: 'radial-gradient(ellipse at center, black 20%, transparent 72%)',
+                    WebkitMaskImage: 'radial-gradient(ellipse at center, black 20%, transparent 72%)',
+                  }}
+                />
                 {firstUse
                   ? <Emblem className="mb-2 size-14 [@media(max-height:660px)]:hidden" />
                   : <Horizon className="pointer-events-none mb-2 h-auto w-72 max-w-full [@media(max-height:660px)]:hidden" />}

@@ -571,3 +571,17 @@ rg -n 'bg-accent|text-accent|ring-accent|border-accent' apps packages --glob '!*
 | 对话框 | 3.7 + 3.5 |
 | 后端启动失败页 | 3.8 |
 | Toast | 3.7 |
+
+---
+
+## 4. 氛围感点阵极简（Generative UI 卡片规范）
+
+用于替代结构化场景下的长段文字输出（`packages/ui/src/cards.tsx`、`apps/desktop/src/renderer/src/views/common/GenerativeCardBlock.tsx`），核心遵循五项原则：
+
+1. **Zero-Chrome（去框化 / 零多余控件）**：去掉卡片标题栏、边框、分割线与常驻操作栏，只留图形、核心结论与一行副标题；复制等次要操作仅在悬停或聚焦时轻柔浮现。
+2. **Hero-First Typography（超大号结论置顶）**：用 `40–48px` 等宽数字（`tabular-nums`）或极简短句作视觉锚点，靠字号反差而非框线建立层级。
+3. **Atmospheric Tinted Surfaces（语义化氛围底色）**：通过 `--ol-card-*` 双主题变量为不同意图提供独立底色（浅色为冰蓝/薄荷绿/浅紫/暖白粉彩，深色自动切换为低饱和深邃夜色底），统一使用 `26px`（`rounded-[26px]`）大圆角。
+4. **Stippled / Point-Cloud Visuals（点阵/粒子轻图形）**：用有序点阵 SVG 与呼吸点阵骨架（`.stipple-skeleton`）表达实时计算与空间/数据关系，保持通透不喧宾夺主。
+5. **High-Contrast Pill Anchors（高对比胶囊锚点）**：短提问气泡、选中态、推荐标签使用高对比胶囊（`--ol-card-pill-bg` / `--ol-card-pill-fg`），在柔和氛围底色间收住视觉重心。
+
+已落地的 7 种通用卡片原语：`metric`（含 `dinner_split` / `route_globe` / `swatch`）、`status_digest`、`comparison`、`timeline`、`chart`、`world_clock`、`entity_grid`。

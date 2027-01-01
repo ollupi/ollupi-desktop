@@ -91,4 +91,18 @@ describe('parseCardSchema', () => {
     expect(parseCardSchema(JSON.stringify({ type: 'unknown', payload: {} }))).toBeUndefined()
     expect(parseCardSchema(JSON.stringify({ type: 'metric', payload: {} }))).toBeUndefined()
   })
+
+  it('tolerates trailing commas in LLM JSON output', () => {
+    const card = parseCardSchema(`{
+      "type": "metric",
+      "payload": {
+        "value": "$42.00",
+        "label": "each",
+      },
+    }`)
+    expect(card?.type).toBe('metric')
+    if (card?.type === 'metric') {
+      expect(card.payload.value).toBe('$42.00')
+    }
+  })
 })

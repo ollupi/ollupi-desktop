@@ -99,7 +99,7 @@ export function CronScreen({ found }: { found?: string }) {
           </EmptyState>
         )
       ) : (
-        <ul className="management-card divide-y divide-line">
+        <ul className="grid gap-4 sm:grid-cols-2">
           {shown.map((j) => (
             <Job key={j.id} job={j} online={online} workspace={workspaces.find((w) => w.id === j.workspaceId)} showWorkspace={place === ALL} />
           ))}
@@ -146,33 +146,26 @@ function Job({ job, workspace, showWorkspace, online }: { job: CronJobRow; works
   const schedule = scheduleOf(job.spec)
   const once = job.times === 1 && schedule?.every === 'year'
   const thread = threadTitle(m, { title: job.threadTitle })
+  const quiet = job.paused || !!archived
   return (
-    <li data-found-id={job.id} className="grid grid-cols-[4rem_minmax(0,1fr)] items-start gap-4 px-5 py-4">
-      <div className="flex flex-col items-start gap-1 text-small text-fg-muted">
-        {job.paused || archived ? (
-          <>
-            <span className="flex h-7 items-center">{job.paused ? <Pause size={17} aria-hidden /> : <Archive size={17} aria-hidden />}</span>
-            <span>{job.paused ? m.cron.paused : m.cron.onHold}</span>
-          </>
-        ) : <NextSend job={job} />}
-      </div>
-      <div className="min-w-0">
+    <li
+      data-found-id={job.id}
+      className={`group flex flex-col justify-between gap-4 rounded-[26px] bg-surface p-5 transition-opacity ${quiet ? 'opacity-70' : ''}`}
+    >
+      <div>
         <div className="flex items-start justify-between gap-3">
-          <div className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-muted">
-            <span className="selectable text-title wrap-anywhere text-fg">{job.name}</span>
-            {schedule ? (
-              <span className="tabular-nums" title={job.spec}>
-                {once ? m.cron.describe.once(monthDay(locale, schedule.month, schedule.date), clock(schedule.hour, schedule.minute)) : describeSchedule(m, locale, schedule)}
-              </span>
-            ) : (
-              <code className="selectable font-mono wrap-anywhere">{job.spec}</code>
-            )}
+          <div className="flex flex-col items-start gap-0.5 text-small text-fg-muted">
+            {quiet ? (
+              <>
+                <span className="flex h-7 items-center">{job.paused ? <Pause size={17} aria-hidden /> : <Archive size={17} aria-hidden />}</span>
+                <span>{job.paused ? m.cron.paused : m.cron.onHold}</span>
+              </>
+            ) : <NextSend job={job} />}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Switch disabled={!online} label={`${job.paused ? m.cron.resume : m.cron.pause} · ${job.name}`} checked={!job.paused} onChange={(on) => void setPaused(job, !on)} />
+          <div className="flex shrink-0 items-center gap-1.5">
             <IconButton
               disabled={!online}
-              className="hover:text-danger focus-visible:text-danger"
+              className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-danger focus-visible:text-danger"
               label={`${m.cron.delete} · ${job.name}`}
               size="sm"
               onClick={() => {
@@ -181,22 +174,35 @@ function Job({ job, workspace, showWorkspace, online }: { job: CronJobRow; works
             >
               <Trash2 size={14} />
             </IconButton>
+            <Switch disabled={!online} label={`${job.paused ? m.cron.resume : m.cron.pause} · ${job.name}`} checked={!job.paused} onChange={(on) => void setPaused(job, !on)} />
           </div>
         </div>
-        {archived && <p className="text-small font-medium text-fg">{archived}</p>}
-        <ClampText text={job.prompt} lines={2} more={m.common.showAll} less={m.common.showLess} className="mt-1 text-ui text-fg-muted" />
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-subtle">
-          <button type="button" title={thread} className="inline-flex min-w-0 items-center gap-1 rounded-sm text-ink hover:underline focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none" onClick={() => void openThread(job.threadId)}>
-            <MessageSquare size={13} className="shrink-0" aria-hidden />
-            <span className="sr-only">{m.cron.inThread} </span>
-            <span className="truncate">{thread}</span>
-          </button>
-          {showWorkspace && workspace && <span className="min-w-0 truncate" title={workspaceCaption(m, workspace)}>{workspaceCaption(m, workspace)}</span>}
-          {job.lastRunAt ? (
-            <time dateTime={job.lastRunAt} title={fullTime(locale, job.lastRunAt)}>{m.cron.lastRun(relativeTime(m, locale, job.lastRunAt))}</time>
-          ) : <span>{m.cron.neverRun}</span>}
-          {!once && job.times != null && <span className="tabular-nums">{job.runs > 0 ? m.cron.runs(job.runs, job.times) : m.cron.timesTotal(job.times)}</span>}
+
+        <div className="mt-3 flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+          <span className="selectable text-title wrap-anywhere text-fg">{job.name}</span>
+          {schedule ? (
+            <span className="text-small text-fg-muted tabular-nums" title={job.spec}>
+              {once ? m.cron.describe.once(monthDay(locale, schedule.month, schedule.date), clock(schedule.hour, schedule.minute)) : describeSchedule(m, locale, schedule)}
+            </span>
+          ) : (
+            <code className="selectable font-mono text-small text-fg-muted wrap-anywhere">{job.spec}</code>
+          )}
         </div>
+        {archived && <p className="mt-1 text-small font-medium text-fg">{archived}</p>}
+        <ClampText text={job.prompt} lines={2} more={m.common.showAll} less={m.common.showLess} className="mt-1.5 text-ui text-fg-muted" />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-subtle">
+        <button type="button" title={thread} className="inline-flex min-w-0 items-center gap-1 rounded-sm text-ink hover:underline focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none" onClick={() => void openThread(job.threadId)}>
+          <MessageSquare size={13} className="shrink-0" aria-hidden />
+          <span className="sr-only">{m.cron.inThread} </span>
+          <span className="truncate">{thread}</span>
+        </button>
+        {showWorkspace && workspace && <span className="min-w-0 truncate" title={workspaceCaption(m, workspace)}>{workspaceCaption(m, workspace)}</span>}
+        {job.lastRunAt ? (
+          <time dateTime={job.lastRunAt} title={fullTime(locale, job.lastRunAt)}>{m.cron.lastRun(relativeTime(m, locale, job.lastRunAt))}</time>
+        ) : <span>{m.cron.neverRun}</span>}
+        {!once && job.times != null && <span className="tabular-nums">{job.runs > 0 ? m.cron.runs(job.runs, job.times) : m.cron.timesTotal(job.times)}</span>}
       </div>
     </li>
   )
