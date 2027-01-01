@@ -206,112 +206,23 @@
 
 
 /* Theme color palettes live in packages/ui/tokens/themes.json and are
-   generated into themes.generated.css (`pnpm -C packages/ui themes:build`). */
+   generated into themes.generated.css (`pnpm -C packages/ui themes:build`).
+   All themes share one unified borderless elevation system (no per-theme 1px ring overrides). */
 
-/* Dusk UI craft: quiet tonal elevation first, with only one light rim or
-   shadow where needed — clean separation without heavy stacked borders. */
-:root[data-theme='dusk'] .composer-surface {
-  background: var(--ol-raised);
-  box-shadow: 0 0 0 1px var(--ol-line-strong), var(--ol-shadow-sm);
-}
-:root[data-theme='dusk'] .composer-surface:focus-within {
-  box-shadow: 0 0 0 1.5px var(--ol-focus), var(--ol-shadow-md);
-}
-:root[data-theme='dusk'] .thread-row[aria-current='page'] {
+:root[data-theme] .composer-surface {
   background: var(--ol-raised);
   box-shadow: var(--ol-shadow-sm);
 }
-:root[data-theme='dusk'] .sidebar-agent[aria-current='page'] {
+:root[data-theme] .composer-surface:focus-within {
+  box-shadow: 0 0 0 2px var(--ol-focus), var(--ol-shadow-md);
+}
+:root[data-theme] .thread-row[aria-current='page'],
+:root[data-theme] .sidebar-agent[aria-current='page'] {
   background: var(--ol-raised);
   box-shadow: var(--ol-shadow-sm);
 }
-:root[data-theme='dusk'] [data-pending-request] > section {
-  box-shadow: inset 3px 0 0 var(--ol-accent), var(--ol-shadow-sm);
-}
-:root[data-theme='dusk'] .management-card {
-  box-shadow: 0 0 0 1px var(--ol-line), var(--ol-shadow-sm);
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme='dusk'] .composer-surface {
-    box-shadow: 0 0 0 1px var(--ol-line-strong), var(--ol-shadow-md);
-  }
-  :root[data-theme='dusk'] .composer-surface:focus-within {
-    box-shadow: 0 0 0 1.5px var(--ol-focus), var(--ol-shadow-md);
-  }
-  :root[data-theme='dusk'] .workspace-group {
-    box-shadow: inset 0 0 0 1px var(--ol-line);
-  }
-  :root[data-theme='dusk'] .thread-row[aria-current='page'],
-  :root[data-theme='dusk'] .sidebar-agent[aria-current='page'] {
-    box-shadow: 0 0 0 1px var(--ol-line-strong);
-  }
-  :root[data-theme='dusk'] [data-pending-request] > section {
-    box-shadow: inset 3px 0 0 var(--ol-accent), 0 0 0 1px color-mix(in srgb, var(--ol-accent) 24%, transparent);
-  }
-  :root[data-theme='dusk'] .management-card {
-    box-shadow: 0 0 0 1px var(--ol-line-strong);
-  }
-}
-
-:root[data-theme='blueprint'] .composer-surface {
-  background: var(--ol-raised);
-  box-shadow: inset 0 0 0 1px var(--ol-line-strong), var(--ol-shadow-sm);
-}
-:root[data-theme='blueprint'] .composer-surface:focus-within {
-  box-shadow: inset 0 0 0 1px var(--ol-focus), var(--ol-shadow-sm);
-}
-:root[data-theme='blueprint'] .thread-row[aria-current='page'],
-:root[data-theme='blueprint'] .sidebar-agent[aria-current='page'] {
-  background: var(--ol-raised);
-  box-shadow: 0 0 0 1px var(--ol-line), var(--ol-shadow-sm);
-}
-:root[data-theme='blueprint'] .management-card {
-  box-shadow: 0 0 0 1px var(--ol-line);
-}
-
-:root[data-theme='paper'] .composer-surface {
-  background: var(--ol-raised);
-  box-shadow: inset 0 0 0 1px var(--ol-line-strong), var(--ol-shadow-sm);
-}
-:root[data-theme='paper'] .composer-surface:focus-within {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ol-ink) 40%, transparent), var(--ol-shadow-sm);
-}
-:root[data-theme='paper'] [data-pending-request] > section {
-  box-shadow: inset 3px 0 0 var(--ol-accent);
-}
-:root[data-theme='paper'] .thread-row[aria-current='page'],
-:root[data-theme='paper'] .sidebar-agent[aria-current='page'] {
-  background: var(--ol-raised);
-  box-shadow: 0 0 0 1px var(--ol-line-strong), var(--ol-shadow-sm);
-}
-:root[data-theme='paper'] .management-card {
-  box-shadow: 0 0 0 1px var(--ol-line), var(--ol-shadow-sm);
-}
-
-:root[data-theme='cedar'] .composer-surface {
-  background: var(--ol-raised);
-  box-shadow: inset 0 0 0 1px var(--ol-line-strong), var(--ol-shadow-sm);
-}
-:root[data-theme='cedar'] .composer-surface:focus-within {
-  box-shadow: inset 0 0 0 1.5px var(--ol-focus), var(--ol-shadow-md);
-}
-:root[data-theme='cedar'] [data-pending-request] > section {
-  box-shadow: inset 3px 0 0 var(--ol-accent);
-}
-:root[data-theme='cedar'] .thread-row[aria-current='page'],
-:root[data-theme='cedar'] .sidebar-agent[aria-current='page'] {
-  background: var(--ol-raised);
-  box-shadow: 0 0 0 1px var(--ol-line-strong), var(--ol-shadow-sm);
-}
-:root[data-theme='cedar'] .management-card {
-  box-shadow: 0 0 0 1px var(--ol-line), var(--ol-shadow-sm);
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme='blueprint'] .management-card,
-  :root[data-theme='paper'] .management-card,
-  :root[data-theme='evergreen'] .management-card {
-    box-shadow: 0 0 0 1px var(--ol-line-strong);
-  }
+:root[data-theme] [data-pending-request] > section {
+  box-shadow: var(--ol-shadow-sm);
 }
 
 @utility ground-wash {
