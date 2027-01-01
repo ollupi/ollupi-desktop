@@ -152,14 +152,14 @@ function Total({ totals, calls }: { totals: UsageTotals; calls: number }) {
         <span className="flex items-baseline gap-1.5">
           {totals.total === 0 && calls > 0 ? <span className="text-display">{t.unreported}</span> : (
             <>
-              <span className="text-hero text-fg tabular-nums" title={String(totals.total)}>{formatTokens(totals.total)}</span>
+              <span className="text-[34px] leading-[40px] font-semibold tracking-tight text-fg tabular-nums" title={String(totals.total)}>{formatTokens(totals.total)}</span>
               <span className="text-small text-fg-muted">{t.unit}</span>
             </>
           )}
         </span>
       </div>
       {parts.length > 0 && <div
-        className="flex h-2 gap-0.5"
+        className="flex h-2 gap-0.5 overflow-hidden rounded-full"
         role="img"
         aria-label={parts.map((p) => `${p.label} ${formatTokens(p.tokens)}`).join(', ')}
       >
@@ -167,7 +167,7 @@ function Total({ totals, calls }: { totals: UsageTotals; calls: number }) {
           <div
             key={p.key}
             title={`${p.label} · ${formatTokens(p.tokens)}`}
-            className={cn('min-w-0.5 rounded-sm', p.color)}
+            className={cn('min-w-0.5', p.color)}
             style={{ width: `${(p.tokens / totals.total) * 100}%` }}
           />
         ))}

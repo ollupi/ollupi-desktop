@@ -332,11 +332,11 @@ code,
   mask-image: linear-gradient(to bottom, transparent, #000 var(--edge-fade, 20px), #000 calc(100% - var(--edge-fade, 20px)), transparent);
 }
 
-/* A quieter surface for long lists and forms on management pages. */
+/* A quieter, borderless surface for long lists and forms on management pages. */
 @utility management-card {
   background: var(--color-raised);
-  border-radius: var(--radius-xl);
-  box-shadow: 0 0 0 1px var(--color-line), 0 2px 5px rgb(0 0 0 / 0.025);
+  border-radius: var(--radius-3xl);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.025);
 }
 
 /* ── Crafted Dusk glass stage & living mascot motion ─────────────────────── */

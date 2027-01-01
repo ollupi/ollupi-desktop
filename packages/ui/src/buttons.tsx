@@ -44,7 +44,7 @@ export function Button({ variant = 'secondary', size = 'md', icon, loading, clas
       type={type}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-lg font-semibold whitespace-nowrap',
+        'inline-flex shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap',
         motion,
         press,
         'disabled:pointer-events-none disabled:opacity-50',
