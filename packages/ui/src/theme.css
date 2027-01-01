@@ -353,8 +353,8 @@
   --ol-card-inner: #ffffff;
   --ol-card-inner-soft: rgba(255, 255, 255, 0.65);
   --ol-card-row-border: rgba(17, 24, 39, 0.06);
-  --ol-card-pill-bg: #111111;
-  --ol-card-pill-fg: #ffffff;
+  --ol-card-pill-bg: var(--ol-ink);
+  --ol-card-pill-fg: var(--ol-ink-fg);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -369,8 +369,6 @@
     --ol-card-inner: rgba(255, 255, 255, 0.07);
     --ol-card-inner-soft: rgba(255, 255, 255, 0.045);
     --ol-card-row-border: rgba(255, 255, 255, 0.08);
-    --ol-card-pill-bg: #f1f5f9;
-    --ol-card-pill-fg: #0f172a;
   }
 }
 
