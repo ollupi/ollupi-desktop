@@ -539,31 +539,41 @@ export function TimelineCard({
 }
 
 export function ChartCard({ payload }: { title?: string; payload: ChartPayload }) {
-  const max = Math.max(1, ...payload.points.map((p) => p.value))
+  const points = payload.points.slice(0, 12)
+  const values = points.map((p) => (Number.isFinite(p.value) ? p.value : 0))
+  const max = Math.max(1, ...values)
+  const min = Math.min(0, ...values)
+  const span = Math.max(1, max - min)
   const width = 320
   const height = 110
   const padX = 16
-  const stepX = payload.points.length > 1 ? (width - padX * 2) / (payload.points.length - 1) : 0
+  const stepX = points.length > 1 ? (width - padX * 2) / (points.length - 1) : 0
 
   return (
     <section className="rounded-[26px] bg-[var(--ol-card-ice)] p-6 text-[var(--ol-card-fg)]">
-      {payload.kind === 'line' ? (
+      {points.length > 0 && (payload.kind === 'line' ? (
         <svg viewBox={`0 0 ${width} ${height}`} className="w-full overflow-visible">
-          <polyline
-            fill="none"
-            stroke="#4F7DF3"
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            points={payload.points
-              .map((p, i) => `${padX + i * stepX},${height - 16 - (p.value / max) * (height - 32)}`)
-              .join(' ')}
-          />
-          {payload.points.map((p, i) => {
-            const cx = padX + i * stepX
-            const cy = height - 16 - (p.value / max) * (height - 32)
+          {points.length > 1 && (
+            <polyline
+              fill="none"
+              stroke="#4F7DF3"
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              points={points
+                .map((p, i) => {
+                  const v = Number.isFinite(p.value) ? p.value : 0
+                  return `${padX + i * stepX},${height - 16 - ((v - min) / span) * (height - 32)}`
+                })
+                .join(' ')}
+            />
+          )}
+          {points.map((p, i) => {
+            const v = Number.isFinite(p.value) ? p.value : 0
+            const cx = points.length === 1 ? width / 2 : padX + i * stepX
+            const cy = height - 16 - ((v - min) / span) * (height - 32)
             return (
-              <g key={p.label}>
+              <g key={`${p.label}-${i}`}>
                 <circle
                   cx={cx}
                   cy={cy}
@@ -586,22 +596,25 @@ export function ChartCard({ payload }: { title?: string; payload: ChartPayload }
         </svg>
       ) : (
         <div className="flex h-28 items-stretch gap-2.5 pt-2">
-          {payload.points.map((p) => (
-            <div key={p.label} className="flex h-full flex-1 flex-col items-center gap-1.5">
-              <div className="flex w-full flex-1 items-end">
-                <div
-                  className={cn(
-                    'w-full rounded-t-xl transition-all',
-                    p.highlight ? 'bg-[#4F7DF3]' : 'bg-[#4F7DF3]/35',
-                  )}
-                  style={{ height: `${Math.max(10, Math.round((p.value / max) * 100))}%` }}
-                />
+          {points.map((p, i) => {
+            const v = Math.max(0, Number.isFinite(p.value) ? p.value : 0)
+            return (
+              <div key={`${p.label}-${i}`} className="flex h-full flex-1 flex-col items-center gap-1.5">
+                <div className="flex w-full flex-1 items-end">
+                  <div
+                    className={cn(
+                      'w-full rounded-t-xl transition-all',
+                      p.highlight ? 'bg-[#4F7DF3]' : 'bg-[#4F7DF3]/35',
+                    )}
+                    style={{ height: `${Math.max(10, Math.round((v / max) * 100))}%` }}
+                  />
+                </div>
+                <span className="truncate text-[11px] text-[var(--ol-card-muted)] tabular-nums">{p.label}</span>
               </div>
-              <span className="text-[11px] text-[var(--ol-card-muted)] tabular-nums">{p.label}</span>
-            </div>
-          ))}
+            )
+          })}
         </div>
-      )}
+      ))}
 
       <div className="mt-4 text-[32px] leading-[38px] font-semibold tracking-[-0.02em] tabular-nums">
         {payload.headline}
@@ -676,6 +689,7 @@ export function WorldClockCard({ payload }: { title?: string; payload: WorldCloc
 }
 
 export function EntityGridCard({ payload }: { title?: string; payload: EntityGridPayload }) {
+  const items = payload.items.slice(0, 8)
   return (
     <section className="rounded-[26px] bg-[var(--ol-card-warm)] p-6 text-[var(--ol-card-fg)]">
       {payload.headline && (
@@ -684,8 +698,8 @@ export function EntityGridCard({ payload }: { title?: string; payload: EntityGri
         </p>
       )}
       <div className="grid gap-2.5 sm:grid-cols-2">
-        {payload.items.map((item) => (
-          <div key={item.title} className="rounded-2xl bg-[var(--ol-card-inner)] p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+        {items.map((item, index) => (
+          <div key={`${item.title}-${index}`} className="rounded-2xl bg-[var(--ol-card-inner)] p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
             <div className="flex items-start justify-between gap-2">
               <span className="text-[14px] font-semibold text-[var(--ol-card-fg)]">{item.title}</span>
               {item.tag && (

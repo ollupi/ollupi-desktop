@@ -139,7 +139,7 @@ export function Composer({ draft, placeholder, running, answering, wolfStatus, o
         onDrop={onDrop}
         className={cn(
           // A container, so the toolbar can give way in order as the box narrows.
-          'composer-surface @container relative flex flex-col gap-2 rounded-2xl p-3 pl-4 transition duration-160 ease-standard',
+          'composer-surface @container relative flex flex-col gap-2.5 rounded-3xl p-3.5 pl-4.5 transition duration-160 ease-standard',
           quiet ? 'bg-surface/90 hover:bg-surface focus-within:bg-surface' : 'bg-surface',
           running && !dragging && 'running-beam',
           dragging && 'ring-3 ring-focus',
@@ -174,7 +174,7 @@ export function Composer({ draft, placeholder, running, answering, wolfStatus, o
           onPaste={onPaste}
         />
         <div className="flex items-center gap-2">
-          <IconButton label={t.attach} disabled={disabled} className="h-8 min-w-8 gap-1 bg-canvas px-2" onClick={() => picker.current?.click()}>
+          <IconButton label={t.attach} disabled={disabled} className="h-8 min-w-8 gap-1 rounded-full bg-canvas px-2.5" onClick={() => picker.current?.click()}>
             <Paperclip size={16} />
             {attachments.length > 2 && <span className="text-small tabular-nums">{attachments.length}</span>}
           </IconButton>

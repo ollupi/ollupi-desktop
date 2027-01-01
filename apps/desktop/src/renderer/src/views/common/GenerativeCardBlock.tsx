@@ -1,10 +1,17 @@
-import { GenerativeCard, type CardSchema } from '@ollupi/ui'
+import { GenerativeCard, type CardDetails, type CardSchema } from '@ollupi/ui'
 import { useMemo } from 'react'
 import { useIsCodeFenceIncomplete } from 'streamdown'
-import { CodeBlock } from './CodeBlock'
+import { useT } from '../../i18n'
+import { CodeBlock, CopyButton } from './CodeBlock'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function parseDetails(value: unknown): CardDetails | undefined {
+  if (!isRecord(value)) return undefined
+  if (typeof value.summary !== 'string' || typeof value.content !== 'string') return undefined
+  return { summary: value.summary, content: value.content }
 }
 
 /** Parses and validates a JSON string from an ```ollupi-card code fence into a CardSchema. */
@@ -21,35 +28,36 @@ export function parseCardSchema(raw: string): CardSchema | undefined {
 
   const id = typeof parsed.id === 'string' && parsed.id.length > 0 ? parsed.id : 'card'
   const title = typeof parsed.title === 'string' ? parsed.title : undefined
+  const details = parseDetails(parsed.details)
 
   switch (type) {
     case 'metric': {
       if (typeof payload.value !== 'string' && typeof payload.visual !== 'object') return undefined
-      return { id, type: 'metric', title, payload: payload as unknown as Extract<CardSchema, { type: 'metric' }>['payload'] }
+      return { id, type: 'metric', title, details, payload: payload as unknown as Extract<CardSchema, { type: 'metric' }>['payload'] }
     }
     case 'status_digest': {
       if (typeof payload.headline !== 'string' || !Array.isArray(payload.highlights)) return undefined
-      return { id, type: 'status_digest', title, payload: payload as unknown as Extract<CardSchema, { type: 'status_digest' }>['payload'] }
+      return { id, type: 'status_digest', title, details, payload: payload as unknown as Extract<CardSchema, { type: 'status_digest' }>['payload'] }
     }
     case 'comparison': {
       if (!Array.isArray(payload.items) || !Array.isArray(payload.dimensions)) return undefined
-      return { id, type: 'comparison', title, payload: payload as unknown as Extract<CardSchema, { type: 'comparison' }>['payload'] }
+      return { id, type: 'comparison', title, details, payload: payload as unknown as Extract<CardSchema, { type: 'comparison' }>['payload'] }
     }
     case 'timeline': {
       if (!Array.isArray(payload.steps)) return undefined
-      return { id, type: 'timeline', title, payload: payload as unknown as Extract<CardSchema, { type: 'timeline' }>['payload'] }
+      return { id, type: 'timeline', title, details, payload: payload as unknown as Extract<CardSchema, { type: 'timeline' }>['payload'] }
     }
     case 'chart': {
       if (typeof payload.headline !== 'string' || !Array.isArray(payload.points)) return undefined
-      return { id, type: 'chart', title, payload: payload as unknown as Extract<CardSchema, { type: 'chart' }>['payload'] }
+      return { id, type: 'chart', title, details, payload: payload as unknown as Extract<CardSchema, { type: 'chart' }>['payload'] }
     }
     case 'world_clock': {
       if (typeof payload.primaryTime !== 'string' || typeof payload.primaryCity !== 'string') return undefined
-      return { id, type: 'world_clock', title, payload: payload as unknown as Extract<CardSchema, { type: 'world_clock' }>['payload'] }
+      return { id, type: 'world_clock', title, details, payload: payload as unknown as Extract<CardSchema, { type: 'world_clock' }>['payload'] }
     }
     case 'entity_grid': {
       if (!Array.isArray(payload.items)) return undefined
-      return { id, type: 'entity_grid', title, payload: payload as unknown as Extract<CardSchema, { type: 'entity_grid' }>['payload'] }
+      return { id, type: 'entity_grid', title, details, payload: payload as unknown as Extract<CardSchema, { type: 'entity_grid' }>['payload'] }
     }
     default:
       return undefined
@@ -59,6 +67,7 @@ export function parseCardSchema(raw: string): CardSchema | undefined {
 /** Renders an ```ollupi-card fenced block as a GenerativeCard once valid JSON is ready,
  * showing a stippled breathing skeleton while streaming and falling back to CodeBlock if invalid. */
 export function GenerativeCardBlock({ code }: { code: string }) {
+  const m = useT()
   const incomplete = useIsCodeFenceIncomplete()
   const card = useMemo(() => (incomplete ? undefined : parseCardSchema(code)), [code, incomplete])
 
@@ -77,9 +86,14 @@ export function GenerativeCardBlock({ code }: { code: string }) {
     return <CodeBlock code={code} label="ollupi-card" />
   }
 
+  const wide = card.type === 'comparison' || card.type === 'entity_grid'
+
   return (
-    <div className="my-3 max-w-[490px]">
+    <div className={`group relative my-3 ${wide ? 'max-w-[540px]' : 'max-w-[490px]'}`}>
       <GenerativeCard card={card} />
+      <div className="absolute top-3 right-3 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+        <CopyButton text={code} label={m.conversation.timeline.copyMessage} />
+      </div>
     </div>
   )
 }

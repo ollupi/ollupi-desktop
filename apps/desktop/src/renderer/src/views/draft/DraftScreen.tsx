@@ -98,7 +98,9 @@ export function DraftScreen({ workspaceId }: { workspaceId: string | undefined }
                   </>
                 }
               />
-              <Suggestions draftKey={draft} workspace={project} hub={hub} />
+              <div className="mt-1 w-full">
+                <Suggestions draftKey={draft} workspace={project} hub={hub} />
+              </div>
             </div>
           </div>
           <ToastHost />

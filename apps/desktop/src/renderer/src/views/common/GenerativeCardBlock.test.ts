@@ -14,8 +14,20 @@ describe('parseCardSchema', () => {
       id: 'split-1',
       type: 'metric',
       title: undefined,
+      details: undefined,
       payload: { value: '$55.20', label: 'each, with the tip' },
     })
+  })
+
+  it('preserves optional collapsible details', () => {
+    const card = parseCardSchema(
+      JSON.stringify({
+        type: 'metric',
+        payload: { value: '$55.20', label: 'each' },
+        details: { summary: 'Calculation', content: '184 * 1.2 / 4' },
+      }),
+    )
+    expect(card?.details).toEqual({ summary: 'Calculation', content: '184 * 1.2 / 4' })
   })
 
   it('parses a valid status_digest card', () => {
