@@ -39,7 +39,7 @@ export function Sidebar() {
           type="button"
           onClick={openNewDraft}
           aria-current={screen.kind === 'draft' && !screen.workspaceId ? 'page' : undefined}
-          className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl bg-ink/10 px-4 text-ui font-semibold text-ink transition-colors duration-100 ease-standard hover:bg-ink/15 active:scale-95 focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
+          className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-ink/10 px-4 text-ui font-semibold text-ink transition-colors duration-100 ease-standard hover:bg-ink/15 active:scale-95 focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
         >
           <Plus size={16} className="shrink-0" />
           <span className="truncate">{m.newThread}</span>

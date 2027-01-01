@@ -24,12 +24,12 @@ export function Appearance() {
             </span>
           )}
         </div>
-        <div role="radiogroup" aria-label={t.scheme} className="flex flex-wrap gap-1 rounded-xl bg-surface p-1">
+        <div role="radiogroup" aria-label={t.scheme} className="flex flex-wrap gap-1 rounded-full bg-surface p-1">
           {colorSchemes.map((s) => {
             const Icon = s === 'system' ? Monitor : s === 'light' ? Sun : Moon
             return (
               <label key={s} className={cn(
-                'relative flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-3 text-ui font-medium has-focus-visible:ring-3 has-focus-visible:ring-focus',
+                'relative flex min-h-8 cursor-pointer items-center gap-2 rounded-full px-3 text-ui font-medium has-focus-visible:ring-3 has-focus-visible:ring-focus',
                 scheme === s ? 'bg-raised text-ink shadow-sm' : 'text-fg-muted hover:text-fg',
               )}>
                 <input type="radio" name={schemeId} className="sr-only" value={s} checked={scheme === s} onChange={() => setColorScheme(s)} />
@@ -42,14 +42,14 @@ export function Appearance() {
       <div className="flex flex-col gap-2">
         <span id={themeId} className="text-ui font-medium">{t.theme}</span>
         <div role="radiogroup" aria-labelledby={themeId} onKeyDown={navigateThemes}
-          className="grid grid-cols-3 gap-x-3 gap-y-4 @2xl/prefs:grid-cols-5">
+          className="grid grid-cols-3 gap-x-3 gap-y-4">
           {themes.map((k) => (
             <button
               key={k} type="button" role="radio" aria-checked={theme === k}
               tabIndex={theme === k ? 0 : -1} onClick={() => setTheme(k)}
-              className="group/theme flex min-w-0 scroll-my-4 flex-col gap-2 rounded-xl text-left focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
+              className="group/theme flex min-w-0 scroll-my-4 flex-col gap-2 rounded-2xl text-left focus-visible:ring-3 focus-visible:ring-focus focus-visible:outline-none"
             >
-              <span className={cn('w-full rounded-xl p-1',
+              <span className={cn('w-full rounded-2xl p-1 transition-shadow',
                 theme === k ? 'ring-2 ring-ink' : 'ring-1 ring-line group-hover/theme:ring-line-strong')}>
                 <ThemePreview theme={k} />
               </span>
@@ -169,15 +169,15 @@ export function Notifications() {
     { id: 'results', kinds: ['completed', 'failed'] },
   ] as const
   return (
-    <div className="@container management-card motion-reduce:[&_*]:transition-none">
-      <div className="grid divide-y divide-line @md:grid-cols-2 @md:divide-x @md:divide-y-0">
+    <div className="@container management-card p-2 motion-reduce:[&_*]:transition-none">
+      <div className="grid gap-2 @md:grid-cols-2">
         {groups.map(({ id, kinds }) => (
-          <div key={id} className="min-w-0 px-4 pt-3 pb-2" role="group" aria-label={t[id]}>
+          <div key={id} className="min-w-0 rounded-2xl bg-canvas px-4 pt-3 pb-2" role="group" aria-label={t[id]}>
             <h3 className="mb-1 text-small font-medium text-fg-muted">{t[id]}</h3>
             {kinds.map((kind) => {
               const Icon = noticeIcons[kind]
               return (
-                <label key={kind} className="-mx-2 flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 py-2 hover:bg-hover">
+                <label key={kind} className="-mx-2 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-2 py-2 hover:bg-hover">
                   <Icon size={16} className="shrink-0 text-fg-muted" aria-hidden />
                   <span className="min-w-0 flex-1 text-ui">{t.kinds[kind]}</span>
                   <Switch label={t.kinds[kind]} checked={prefs[kind]} onChange={(on) => setNotification(kind, on)} />
@@ -187,7 +187,7 @@ export function Notifications() {
           </div>
         ))}
       </div>
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-4 py-3 text-small text-fg-muted">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-3 pt-3 pb-1.5 text-small text-fg-muted">
         <span className="min-w-40 flex-1">{t.dock}</span>
         <span role="status" className="font-medium text-fg tabular-nums">{t.enabled(enabled, noticeKinds.length)}</span>
       </div>
