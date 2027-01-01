@@ -13,6 +13,7 @@ description: 精修 Ollupi Desktop 或 iPhone 界面，检查内容、间距、�
 - 桌面端先读 `apps/desktop/PRODUCT.md` 和 `packages/ui/DESIGN.md` 对应章节，核对 `packages/ui/src/theme.css` 与实际组件。iPhone 核对 `Ollupi/Ollupi/DesignSystem.swift`，使用系统字号和图标。
 - 测量同列起点、行高、内边距与前后状态的位置变化。桌面优先用 4px 基数和已有组件。检查文字放大、长文件名、中英混排、键盘焦点、悬停和减少动态效果。
 - 保留工作区颜色和小狼。赭色只提示需要用户，失败用 danger，普通完成无需徽章。先用留白、字号和对齐分组。动作文案写出对象和范围，技术细节可展开核对。
+- **锁定风格（Atmospheric Stipple Minimalism）**：严格保持 Zero-Chrome 与大圆角无边框质感——对话卡 `rounded-[26px]`、管理/输入容器 `rounded-3xl`、全局按钮与提示胶囊 `rounded-full`、核心结论 Hero-First 大字置顶、次要操作悬停显形；不得改回 `1px` 边框或方角按钮。
 
 ## 场景与约束
 
