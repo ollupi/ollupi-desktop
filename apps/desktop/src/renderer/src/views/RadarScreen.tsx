@@ -1,4 +1,4 @@
-import { Button, Textarea } from '@ollupi/ui'
+import { AutoTextarea, Button } from '@ollupi/ui'
 import { Radar } from 'lucide-react'
 import { openThread } from '../domains/conversation'
 import { go } from '../domains/navigation'
@@ -27,35 +27,36 @@ export function RadarScreen() {
         </div>
       </header>
       <div className="scroll-centered min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-3xl flex-col gap-5 px-6 pb-10 pt-3">
-          <section className="flex flex-col gap-3 rounded-[26px] bg-surface p-5">
-            <label htmlFor="focus" className="text-ui font-semibold">
-              {pick('在 X 上关注什么？', 'What should Radar look for on X?')}
-            </label>
-            <Textarea
+        <div className="mx-auto flex max-w-3xl flex-col gap-3.5 px-6 pb-10 pt-2">
+          <section className="flex flex-col gap-2.5 rounded-3xl bg-surface px-5 py-4">
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="focus" className="text-ui font-semibold text-fg">
+                {pick('在 X 上关注什么？', 'What should Radar look for on X?')}
+              </label>
+              <Button size="sm" className="bg-canvas hover:bg-raised" disabled={busy || !dirty || !focus.trim()} onClick={() => submit(false)}>
+                {pick('保存说明', 'Save focus')}
+              </Button>
+            </div>
+            <AutoTextarea
               id="focus"
-              rows={5}
+              rows={2}
+              maxRows={8}
               disabled={savedFocus === undefined || busy}
               maxLength={20000}
               value={focus}
               onChange={(e) => setFocus(e.target.value)}
-              className="rounded-2xl bg-canvas"
+              className="rounded-2xl bg-canvas px-3.5 py-2.5 text-ui leading-relaxed"
               placeholder={pick(
                 '例如，把 Agent 开发岗位交给 me，把有实测数据的推理优化交给 ollupi-model。跳过营销和重复转载。',
                 'For example, send engineering jobs to me and inference benchmarks to ollupi-model. Skip ads and reposts.',
               )}
             />
-            <div className="flex items-center gap-3">
-              <p className="flex-1 text-small text-fg-muted">
-                {pick(
-                  'Radar 只读浏览 X 首页，按关注说明筛选新推文。每条有价值的推文会在最匹配的项目中新建一个研究对话。',
-                  'Radar reads your X timeline and starts a research conversation in the best matching project for each worthwhile new post.',
-                )}
-              </p>
-              <Button size="sm" className="rounded-full bg-canvas hover:bg-raised" disabled={busy || !dirty || !focus.trim()} onClick={() => submit(false)}>
-                {pick('保存说明', 'Save focus')}
-              </Button>
-            </div>
+            <p className="text-small text-fg-muted">
+              {pick(
+                'Radar 只读浏览 X 首页，按关注说明筛选新推文。每条有价值的推文会在最匹配的项目中新建一个研究对话。',
+                'Radar reads your X timeline and starts a research conversation in the best matching project for each worthwhile new post.',
+              )}
+            </p>
             {!model && (
               <button className="text-left text-small text-danger underline" onClick={() => go({ kind: 'settings', tab: 'models' })}>
                 {pick('请先在模型设置中添加可用模型', 'Add a model connection in Models first')}
@@ -63,7 +64,7 @@ export function RadarScreen() {
             )}
             {!projects.length && <p className="text-small text-fg-muted">{pick('请先添加一个项目来接收推文。', 'Add a project to receive posts first.')}</p>}
           </section>
-          <section className="flex flex-col gap-3.5 rounded-[26px] bg-surface p-5">
+          <section className="flex flex-col gap-3 rounded-3xl bg-surface px-5 py-3.5">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-ui font-semibold text-fg">{pick('Radar 专用工作区', 'Dedicated Radar workspace')}</h2>

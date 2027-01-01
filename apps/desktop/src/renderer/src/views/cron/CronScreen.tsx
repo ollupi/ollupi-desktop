@@ -150,7 +150,7 @@ function Job({ job, workspace, showWorkspace, online }: { job: CronJobRow; works
   return (
     <li
       data-found-id={job.id}
-      className={`group flex flex-col justify-between gap-4 rounded-[26px] bg-surface p-5 transition-opacity ${quiet ? 'opacity-70' : ''}`}
+      className={`group flex flex-col justify-between gap-3 rounded-3xl bg-surface px-4.5 py-4 transition-opacity ${quiet ? 'opacity-70' : ''}`}
     >
       <div>
         <div className="flex items-start justify-between gap-3">

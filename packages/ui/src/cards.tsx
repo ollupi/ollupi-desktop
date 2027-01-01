@@ -395,7 +395,7 @@ export function StatusDigestCard({
   onSelectPrompt?: (prompt: string) => void
 }) {
   return (
-    <section className="relative overflow-hidden rounded-[26px] bg-[var(--ol-card-night)] p-6 text-[#FFFFFF]">
+    <section className="relative overflow-hidden rounded-[26px] bg-[var(--ol-card-night)] p-5 text-[#FFFFFF]">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-35"
@@ -413,11 +413,11 @@ export function StatusDigestCard({
           </span>
         </div>
 
-        <p className="mt-3 text-[24px] leading-[32px] font-semibold tracking-[-0.015em] text-[#FFFFFF]">
+        <p className="mt-2.5 text-[22px] leading-[30px] font-semibold tracking-[-0.015em] text-[#FFFFFF]">
           {payload.headline}
         </p>
 
-        <div className="mt-5 flex flex-col gap-2.5">
+        <div className="mt-4 flex flex-col gap-2">
           {payload.highlights.map((item) =>
             onSelectPrompt ? (
               <button
@@ -459,14 +459,14 @@ export function ComparisonCard({
   onSelectPrompt?: (prompt: string) => void
 }) {
   return (
-    <section className="rounded-[26px] bg-[var(--ol-card-warm)] p-6 text-[var(--ol-card-fg)]">
+    <section className="rounded-[26px] bg-[var(--ol-card-warm)] p-5 text-[var(--ol-card-fg)]">
       {payload.verdict && (
-        <p className="text-[20px] leading-[28px] font-semibold tracking-[-0.015em] text-[var(--ol-card-fg)]">
+        <p className="text-[18px] leading-[26px] font-semibold tracking-[-0.015em] text-[var(--ol-card-fg)]">
           {payload.verdict}
         </p>
       )}
 
-      <div className="mt-4 overflow-x-auto rounded-2xl bg-[var(--ol-card-inner)] p-2 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+      <div className="mt-3 overflow-x-auto rounded-2xl bg-[var(--ol-card-inner)] p-1.5 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
         <table className="w-full border-collapse text-left">
           <thead>
             <tr>
@@ -538,8 +538,8 @@ export function TimelineCard({
   details?: CardDetails
 }) {
   return (
-    <section className="rounded-[26px] bg-[var(--ol-card-lavender)] p-6 text-[var(--ol-card-fg)]">
-      <div className="grid gap-2.5 sm:grid-cols-3">
+    <section className="rounded-[26px] bg-[var(--ol-card-lavender)] p-5 text-[var(--ol-card-fg)]">
+      <div className="grid gap-2 sm:grid-cols-3">
         {payload.steps.map((step, index) => {
           const isCurrent = step.state === 'current'
           const isDone = step.state === 'done'
@@ -547,7 +547,7 @@ export function TimelineCard({
             <div
               key={`${step.timeOrStep}-${index}`}
               className={cn(
-                'rounded-2xl px-4 py-3.5 transition-all',
+                'rounded-2xl px-3.5 py-3 transition-all',
                 isCurrent ? 'bg-[var(--ol-card-inner)] shadow-[0_4px_16px_rgba(17,24,39,0.06)]' : 'bg-[var(--ol-card-inner-soft)]',
               )}
             >
@@ -663,7 +663,7 @@ export function WorldClockCard({ payload }: { title?: string; payload: WorldCloc
   const minuteDeg = payload.minuteAngle ?? 72
 
   return (
-    <section className="relative overflow-hidden rounded-[26px] bg-[var(--ol-card-night)] p-6 text-[#FFFFFF]">
+    <section className="relative overflow-hidden rounded-[26px] bg-[var(--ol-card-night)] p-5 text-[#FFFFFF]">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-35"
@@ -732,13 +732,13 @@ export function EntityGridCard({
 }) {
   const items = payload.items.slice(0, 8)
   return (
-    <section className="rounded-[26px] bg-[var(--ol-card-warm)] p-6 text-[var(--ol-card-fg)]">
+    <section className="rounded-[26px] bg-[var(--ol-card-warm)] p-5 text-[var(--ol-card-fg)]">
       {payload.headline && (
-        <p className="mb-4 text-[20px] leading-[28px] font-semibold tracking-[-0.015em] text-[var(--ol-card-fg)]">
+        <p className="mb-3 text-[18px] leading-[26px] font-semibold tracking-[-0.015em] text-[var(--ol-card-fg)]">
           {payload.headline}
         </p>
       )}
-      <div className="grid gap-2.5 sm:grid-cols-2">
+      <div className="grid gap-2 sm:grid-cols-2">
         {items.map((item, index) => {
           const inner = (
             <>
