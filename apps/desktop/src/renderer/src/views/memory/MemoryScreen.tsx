@@ -435,7 +435,7 @@ function Entry({
       </div>
       {editing ? (
         <div className="flex flex-col gap-2">
-          <Textarea aria-label={entry.topic} rows={4} value={text} onChange={(e) => setText(e.target.value)} />
+          <Textarea aria-label={entry.topic} rows={2} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
               {m.common.cancel}

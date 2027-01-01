@@ -36,7 +36,7 @@ export function Select({ size = 'md', className, children, ...rest }: SelectProp
 }
 
 export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cn(field, 'rounded-xl py-2.5', className)} {...rest} />
+  return <textarea className={cn(field, 'field-sizing-content min-h-[3.5lh] rounded-2xl py-2.5', className)} {...rest} />
 }
 
 export interface AutoTextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {

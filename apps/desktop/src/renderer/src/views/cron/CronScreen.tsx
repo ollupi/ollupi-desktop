@@ -275,7 +275,7 @@ function NewJob({ place, workspaces, open, onClose, onCreated }: { place: string
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={m.cron.nameExample} />
             </Field>
             <Field label={m.cron.message}>
-              <Textarea rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={m.cron.messagePlaceholder} />
+              <Textarea rows={2} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={m.cron.messagePlaceholder} />
             </Field>
             <div className="grid grid-cols-2 items-start gap-4">
               <Field label={m.cron.workspace} hint={m.cron.workspaceHint}>
