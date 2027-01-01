@@ -801,20 +801,10 @@ code,
   --opal-a: #b8cfb8;
   --opal-b: #4e6b58;
 }
-[data-theme='blueprint'] {
-  --opal-pearl: #f2f6fb;
-  --opal-a: #7cc4fa;
-  --opal-b: #3b5bdb;
-}
 [data-theme='paper'] {
   --opal-pearl: #faf6f0;
   --opal-a: #f0a070;
   --opal-b: #64748b;
-}
-[data-theme='cedar'] {
-  --opal-pearl: #f7f3eb;
-  --opal-a: #e0b084;
-  --opal-b: #5f6f52;
 }
 
 .opal-track {
